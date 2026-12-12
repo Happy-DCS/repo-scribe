@@ -11,11 +11,13 @@ import {
 } from "@/server/modules/account/account.service";
 import type { RunMode } from "@/server/modules/logs/logs.runner";
 import { deleteLog } from "@/server/modules/logs/logs.store";
+import { listInstalledRepos } from "@/server/lib/github";
 import { AccessLostError, readHead } from "@/server/modules/logs/logs.inspect";
 import {
     addRepo,
     getRepo,
     listAddableRepos,
+    listRepos,
     removeRepo,
     setAccess,
     updateRepo,
@@ -199,4 +201,21 @@ export async function recheckAccessAction(id: number) {
         await setAccess(id, "lost", err.message);
     }
     revalidatePath("/", "layout");
+}
+
+export async function syncAccessAction() {
+    const account = await requireAccount();
+    const installed = new Set((await listInstalledRepos(account.token)).map((repo) => repo.id));
+    const repos = await listRepos();
+    let lost = 0;
+    for (const repo of repos) {
+        if (installed.has(Number(repo.github_repo_id))) {
+            await setAccess(repo.id, "ok");
+        } else {
+            await setAccess(repo.id, "lost", new AccessLostError("not_installed").message);
+            lost += 1;
+        }
+    }
+    revalidatePath("/", "layout");
+    return { total: repos.length, lost };
 }

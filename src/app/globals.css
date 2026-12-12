@@ -385,7 +385,7 @@ code,
     gap: 8px;
 }
 
-.side-title > div {
+.side-title > div:first-child {
     display: grid;
     gap: 2px;
 }
@@ -932,4 +932,30 @@ tr:last-child td {
 .access-lost p {
     margin: 4px 0 0;
     font-size: 13px;
+}
+
+.side-actions {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+}
+
+.icon-btn[data-spinning] svg {
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.side-info {
+    margin: 0;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }

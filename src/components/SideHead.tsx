@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
-import { addRepoAction, listAddableAction } from "@/app/actions";
+import { addRepoAction, listAddableAction, syncAccessAction } from "@/app/actions";
 
 type Addable = Awaited<ReturnType<typeof listAddableAction>>;
 
@@ -26,6 +26,56 @@ function PlusIcon() {
     );
 }
 
+function RefreshIcon() {
+    return (
+        <svg
+            width={16}
+            height={16}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+            <path d="M21 3v5h-5" />
+        </svg>
+    );
+}
+
+function AccessRefresh() {
+    const [pending, startTransition] = useTransition();
+    const [message, setMessage] = useState<string | null>(null);
+
+    const refresh = () =>
+        startTransition(async () => {
+            try {
+                const result = await syncAccessAction();
+                setMessage(result.lost > 0 ? `권한 없음 ${result.lost}개` : "모두 정상");
+            } catch {
+                setMessage("확인 실패");
+            }
+        });
+
+    const label = pending ? "권한 확인 중…" : message ? `GitHub 권한 다시 확인 (${message})` : "GitHub 권한 다시 확인";
+
+    return (
+        <button
+            type="button"
+            className="icon-btn"
+            aria-label={label}
+            title={label}
+            onClick={refresh}
+            disabled={pending}
+            data-spinning={pending || undefined}
+        >
+            <RefreshIcon />
+        </button>
+    );
+}
+
 export function SideHead({
     scheduleText,
     canAdd,
@@ -37,6 +87,7 @@ export function SideHead({
 }) {
     const [state, setState] = useState<State>({ step: "closed" });
     const open = state.step !== "closed";
+    const infoText = canAdd ? `${scheduleText} · 권한 변경 시 새로고침` : scheduleText;
 
     const load = async () => {
         setState({ step: "loading" });
@@ -75,21 +126,26 @@ export function SideHead({
             <div className="side-title">
                 <div>
                     <h2>추적 중인 저장소</h2>
-                    <span className="muted">{scheduleText}</span>
                 </div>
-                <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label="저장소 추가"
-                    title={canAdd ? "저장소 추가" : "GitHub 로그인 필요"}
-                    aria-expanded={open}
-                    aria-controls="add-repo-panel"
-                    disabled={!canAdd}
-                    onClick={toggle}
-                >
-                    <PlusIcon />
-                </button>
+                <div className="side-actions">
+                    {canAdd && <AccessRefresh />}
+                    <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="저장소 추가"
+                        title={canAdd ? "저장소 추가" : "GitHub 로그인 필요"}
+                        aria-expanded={open}
+                        aria-controls="add-repo-panel"
+                        disabled={!canAdd}
+                        onClick={toggle}
+                    >
+                        <PlusIcon />
+                    </button>
+                </div>
             </div>
+            <p className="side-info muted" title={infoText}>
+                {infoText}
+            </p>
             {open && (
                 <div id="add-repo-panel" className="side-add-panel">
                     {state.step === "loading" && <p className="muted">불러오는 중…</p>}

@@ -12,6 +12,12 @@ import {
 import type { RunMode } from "@/server/modules/logs/logs.runner";
 import { deleteLog } from "@/server/modules/logs/logs.store";
 import { listInstalledRepos } from "@/server/lib/github";
+import {
+    createIntegration,
+    deleteIntegration,
+    reissueToken,
+    updateIntegration,
+} from "@/server/modules/integrations/integrations.service";
 import { AccessLostError, readHead } from "@/server/modules/logs/logs.inspect";
 import {
     addRepo,
@@ -218,4 +224,34 @@ export async function syncAccessAction() {
     }
     revalidatePath("/", "layout");
     return { total: repos.length, lost };
+}
+
+function integrationName(formData: FormData): string {
+    return text(formData, "name").slice(0, 60) || "이름 없는 연동";
+}
+
+export async function createIntegrationAction(formData: FormData) {
+    const issued = await createIntegration(integrationName(formData), formData.getAll("scopes").map(String));
+    revalidatePath("/settings");
+    return issued;
+}
+
+export async function updateIntegrationAction(id: number, formData: FormData) {
+    await updateIntegration(id, {
+        name: integrationName(formData),
+        scopes: formData.getAll("scopes").map(String),
+        enabled: formData.get("enabled") === "on",
+    });
+    revalidatePath("/settings");
+}
+
+export async function reissueTokenAction(id: number) {
+    const token = await reissueToken(id);
+    revalidatePath("/settings");
+    return token;
+}
+
+export async function deleteIntegrationAction(id: number) {
+    await deleteIntegration(id);
+    revalidatePath("/settings");
 }

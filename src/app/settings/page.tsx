@@ -1,4 +1,6 @@
 import { AddConnectionButton, ConnectionList } from "@/components/ConnectionList";
+import { Integrations } from "@/components/Integrations";
+import { listIntegrations, SCOPE_LABEL, SCOPES } from "@/server/modules/integrations/integrations.service";
 import { CLAUDE_MODELS, listConnections } from "@/server/modules/settings/settings.service";
 
 import { saveSettingsAction } from "../actions";
@@ -7,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
     const params = await searchParams;
-    const connections = await listConnections();
+    const [connections, integrations] = await Promise.all([listConnections(), listIntegrations()]);
     const saved = params.saved === "1";
     const error = typeof params.error === "string" ? params.error : null;
     const openId = typeof params.open === "string" ? Number(params.open) : null;
@@ -48,6 +50,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                     <span className="muted">키는 암호화해서 이 PC의 DB에만 저장합니다.</span>
                 </div>
             </form>
+
+            <Integrations
+                scopes={SCOPES.map((scope) => ({ value: scope, label: SCOPE_LABEL[scope] }))}
+                items={integrations.map((integration) => ({
+                    id: integration.id,
+                    name: integration.name,
+                    tokenHint: integration.tokenHint,
+                    scopes: integration.scopes,
+                    enabled: integration.enabled,
+                    lastUsedAt: integration.lastUsedAt?.toISOString() ?? null,
+                    tokenIssuedAt: integration.tokenIssuedAt.toISOString(),
+                }))}
+            />
         </section>
     );
 }

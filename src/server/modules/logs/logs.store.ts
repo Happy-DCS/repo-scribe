@@ -129,6 +129,16 @@ export function listRecentLogs(limit = 20) {
     );
 }
 
+export function listLogsSince(repoId: number, since: Date | null, limit: number) {
+    return since
+        ? queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? AND created_at > ? ORDER BY created_at, id LIMIT ?", [
+              repoId,
+              since,
+              limit,
+          ])
+        : queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? ORDER BY created_at, id LIMIT ?", [repoId, limit]);
+}
+
 export async function getLog(id: number) {
     const rows = await queryRows<LogRow>("SELECT * FROM logs WHERE id = ?", [id]);
     const log = rows[0];

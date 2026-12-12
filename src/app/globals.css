@@ -743,7 +743,7 @@ tr:last-child td {
     background: var(--hover);
 }
 
-.provider-row[data-dragging] {
+.connection[data-dragging] .provider-row {
     position: relative;
     z-index: 1;
     border-color: var(--accent);
@@ -775,7 +775,7 @@ tr:last-child td {
     color: var(--ink);
 }
 
-.provider-row[data-dragging] .drag-handle {
+.connection[data-dragging] .drag-handle {
     cursor: grabbing;
 }
 
@@ -799,8 +799,96 @@ tr:last-child td {
     color: var(--ink-2);
 }
 
-.settings-form:has(#claude-enabled:not(:checked)) .settings-claude,
-.settings-form:has(#openai-enabled:not(:checked)) .settings-openai,
-.settings-form:has(#local-enabled:not(:checked)) .settings-local {
-    display: none;
+.settings-help-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.add-connection {
+    position: relative;
+    flex: none;
+}
+
+.menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 5;
+    width: min(320px, 80vw);
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.menu-item {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+    background: var(--hover);
+}
+
+.menu-item .muted,
+.menu-note {
+    font-size: 12px;
+}
+
+.menu-note {
+    margin: 4px 10px 2px;
+}
+
+.connection {
+    display: grid;
+}
+
+.connection .provider-row {
+    align-items: center;
+}
+
+.icon-danger:hover {
+    color: var(--critical);
+}
+
+.connection-detail {
+    margin: 0 12px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+}
+
+.connection-detail summary {
+    padding: 6px 0;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.connection-fields {
+    display: grid;
+    gap: 12px;
+    padding: 4px 0 14px;
+}
+
+.connection-fields > .muted {
+    margin: 0;
+    font-size: 12px;
+}
+
+.empty-connections {
+    margin: 0;
 }

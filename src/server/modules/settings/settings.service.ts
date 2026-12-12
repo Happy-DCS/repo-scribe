@@ -1,68 +1,61 @@
 import { decrypt, encrypt } from "@/server/lib/crypto";
-import { execute, queryRows } from "@/server/lib/db";
-
-const SETTINGS_ID = 1;
+import { execute, getDb, queryRows } from "@/server/lib/db";
 
 export const CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 
-export const PROVIDERS = ["claude", "openai", "local"] as const;
+export const KINDS = ["claude", "openai", "local"] as const;
 
-export type Provider = (typeof PROVIDERS)[number];
+export type Kind = (typeof KINDS)[number];
 
-type SettingsRow = {
-    claude_enabled: number;
-    claude_priority: number;
-    anthropic_api_key_encrypted: string | null;
-    claude_model_log: string;
-    claude_model_notes: string;
-    openai_enabled: number;
-    openai_priority: number;
-    openai_api_key_encrypted: string | null;
-    openai_model_log: string | null;
-    openai_model_notes: string | null;
-    local_enabled: number;
-    local_priority: number;
-    local_base_url: string | null;
-    local_api_key_encrypted: string | null;
-    local_model_log: string | null;
-    local_model_notes: string | null;
+export const KIND_LABEL: Record<Kind, string> = {
+    claude: "Claude",
+    openai: "OpenAI",
+    local: "로컬 모델",
+};
+
+const KIND_DEFAULTS: Record<Kind, { modelLog: string | null; modelNotes: string | null }> = {
+    claude: { modelLog: "claude-sonnet-5-5", modelNotes: "claude-haiku-5-5" },
+    openai: { modelLog: null, modelNotes: null },
+    local: { modelLog: null, modelNotes: null },
+};
+
+type ConnectionRow = {
+    id: number;
+    kind: Kind;
+    name: string;
+    enabled: number;
+    priority: number;
+    api_key_encrypted: string | null;
+    base_url: string | null;
+    model_log: string | null;
+    model_notes: string | null;
     updated_at: Date;
 };
 
-type ProviderBase = {
+export type ConnectionView = {
+    id: number;
+    kind: Kind;
+    name: string;
     enabled: boolean;
     priority: number;
     keyHint: string | null;
+    baseUrl: string;
     modelLog: string;
     modelNotes: string;
+    updatedAt: Date;
 };
 
-export type SettingsView = {
-    claude: ProviderBase & { keyFromEnv: boolean };
-    openai: ProviderBase;
-    local: ProviderBase & { baseUrl: string };
-    updatedAt: Date | null;
-};
-
-type ProviderInput = {
+export type ConnectionInput = {
+    id: number;
+    name: string;
     enabled: boolean;
     priority: number;
     apiKey: string | null;
     clearKey: boolean;
+    baseUrl: string | null;
     modelLog: string | null;
     modelNotes: string | null;
 };
-
-export type SettingsInput = {
-    claude: ProviderInput & { modelLog: string; modelNotes: string };
-    openai: ProviderInput;
-    local: ProviderInput & { baseUrl: string | null };
-};
-
-async function loadRow(): Promise<SettingsRow | null> {
-    const rows = await queryRows<SettingsRow>("SELECT * FROM app_settings WHERE id = ?", [SETTINGS_ID]);
-    return rows[0] ?? null;
-}
 
 function keyHint(encrypted: string | null): string | null {
     if (!encrypted) return null;
@@ -73,77 +66,76 @@ function keyHint(encrypted: string | null): string | null {
     }
 }
 
-function nextKey(input: ProviderInput, current: string | null): string | null {
-    if (input.clearKey) return null;
-    return input.apiKey ? encrypt(input.apiKey) : current;
+export async function listConnections(): Promise<ConnectionView[]> {
+    const rows = await queryRows<ConnectionRow>("SELECT * FROM model_connections ORDER BY priority, id");
+    return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        name: row.name,
+        enabled: Boolean(row.enabled),
+        priority: row.priority,
+        keyHint: keyHint(row.api_key_encrypted),
+        baseUrl: row.base_url ?? "",
+        modelLog: row.model_log ?? "",
+        modelNotes: row.model_notes ?? "",
+        updatedAt: row.updated_at,
+    }));
 }
 
-export async function getSettingsView(): Promise<SettingsView> {
-    const row = await loadRow();
-    return {
-        claude: {
-            enabled: row ? Boolean(row.claude_enabled) : true,
-            priority: row?.claude_priority ?? 1,
-            keyHint: keyHint(row?.anthropic_api_key_encrypted ?? null),
-            keyFromEnv: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
-            modelLog: row?.claude_model_log ?? process.env.MODEL_LOG?.trim() ?? "claude-sonnet-5-5",
-            modelNotes: row?.claude_model_notes ?? process.env.MODEL_NOTES?.trim() ?? "claude-haiku-5-5",
-        },
-        openai: {
-            enabled: row ? Boolean(row.openai_enabled) : false,
-            priority: row?.openai_priority ?? 2,
-            keyHint: keyHint(row?.openai_api_key_encrypted ?? null),
-            modelLog: row?.openai_model_log ?? "",
-            modelNotes: row?.openai_model_notes ?? "",
-        },
-        local: {
-            enabled: row ? Boolean(row.local_enabled) : false,
-            priority: row?.local_priority ?? 3,
-            baseUrl: row?.local_base_url ?? "",
-            keyHint: keyHint(row?.local_api_key_encrypted ?? null),
-            modelLog: row?.local_model_log ?? "",
-            modelNotes: row?.local_model_notes ?? "",
-        },
-        updatedAt: row?.updated_at ?? null,
-    };
-}
-
-export async function saveSettings(input: SettingsInput) {
-    const row = await loadRow();
-    const { claude, openai, local } = input;
-    await execute(
-        `INSERT INTO app_settings (id, claude_enabled, claude_priority, anthropic_api_key_encrypted, claude_model_log,
-                                   claude_model_notes, openai_enabled, openai_priority, openai_api_key_encrypted,
-                                   openai_model_log, openai_model_notes, local_enabled, local_priority, local_base_url,
-                                   local_api_key_encrypted, local_model_log, local_model_notes, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
-         ON DUPLICATE KEY UPDATE claude_enabled = new.claude_enabled, claude_priority = new.claude_priority,
-             anthropic_api_key_encrypted = new.anthropic_api_key_encrypted, claude_model_log = new.claude_model_log,
-             claude_model_notes = new.claude_model_notes, openai_enabled = new.openai_enabled,
-             openai_priority = new.openai_priority, openai_api_key_encrypted = new.openai_api_key_encrypted,
-             openai_model_log = new.openai_model_log, openai_model_notes = new.openai_model_notes,
-             local_enabled = new.local_enabled, local_priority = new.local_priority, local_base_url = new.local_base_url,
-             local_api_key_encrypted = new.local_api_key_encrypted, local_model_log = new.local_model_log,
-             local_model_notes = new.local_model_notes, updated_at = new.updated_at`,
-        [
-            SETTINGS_ID,
-            claude.enabled ? 1 : 0,
-            claude.priority,
-            nextKey(claude, row?.anthropic_api_key_encrypted ?? null),
-            claude.modelLog,
-            claude.modelNotes,
-            openai.enabled ? 1 : 0,
-            openai.priority,
-            nextKey(openai, row?.openai_api_key_encrypted ?? null),
-            openai.modelLog,
-            openai.modelNotes,
-            local.enabled ? 1 : 0,
-            local.priority,
-            local.baseUrl,
-            nextKey(local, row?.local_api_key_encrypted ?? null),
-            local.modelLog,
-            local.modelNotes,
-            new Date(),
-        ],
+export async function addConnection(kind: Kind): Promise<number> {
+    const [stats] = await queryRows<{ last: number | null; sameKind: number }>(
+        "SELECT MAX(priority) AS last, SUM(kind = ?) AS sameKind FROM model_connections",
+        [kind],
     );
+    const sameKind = Number(stats.sameKind ?? 0);
+    const suffix = sameKind > 0 ? ` ${sameKind + 1}` : "";
+    const now = new Date();
+    const defaults = KIND_DEFAULTS[kind];
+    const result = await execute(
+        `INSERT INTO model_connections (kind, name, enabled, priority, model_log, model_notes, created_at, updated_at)
+         VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
+        [kind, `${KIND_LABEL[kind]}${suffix}`, (stats.last ?? 0) + 1, defaults.modelLog, defaults.modelNotes, now, now],
+    );
+    return result.insertId;
+}
+
+export async function deleteConnection(id: number) {
+    await execute("DELETE FROM model_connections WHERE id = ?", [id]);
+}
+
+export async function saveConnections(inputs: ConnectionInput[]) {
+    const current = new Map(
+        (await queryRows<ConnectionRow>("SELECT * FROM model_connections")).map((row) => [row.id, row]),
+    );
+    const now = new Date();
+    const connection = await getDb().getConnection();
+    try {
+        await connection.beginTransaction();
+        for (const input of inputs) {
+            const row = current.get(input.id);
+            if (!row) continue;
+            const key = input.clearKey ? null : input.apiKey ? encrypt(input.apiKey) : row.api_key_encrypted;
+            await connection.execute(
+                `UPDATE model_connections SET name = ?, enabled = ?, priority = ?, api_key_encrypted = ?, base_url = ?,
+                        model_log = ?, model_notes = ?, updated_at = ? WHERE id = ?`,
+                [
+                    input.name,
+                    input.enabled ? 1 : 0,
+                    input.priority,
+                    key,
+                    input.baseUrl,
+                    input.modelLog,
+                    input.modelNotes,
+                    now,
+                    input.id,
+                ],
+            );
+        }
+        await connection.commit();
+    } catch (err) {
+        await connection.rollback();
+        throw err;
+    } finally {
+        connection.release();
+    }
 }

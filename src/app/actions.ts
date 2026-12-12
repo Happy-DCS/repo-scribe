@@ -8,7 +8,17 @@ import type { RunMode } from "@/server/modules/logs/logs.runner";
 import { deleteLog } from "@/server/modules/logs/logs.store";
 import { addRepo, listAddableRepos, removeRepo, updateRepo } from "@/server/modules/repos/repos.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
-import { CLAUDE_MODELS, PROVIDERS, saveSettings, type Provider } from "@/server/modules/settings/settings.service";
+import {
+    addConnection,
+    CLAUDE_MODELS,
+    deleteConnection,
+    KIND_LABEL,
+    KINDS,
+    listConnections,
+    saveConnections,
+    type ConnectionInput,
+    type Kind,
+} from "@/server/modules/settings/settings.service";
 
 const MODES: RunMode[] = ["estimate", "preview", "record"];
 const SHA = /^[0-9a-f]{7,40}$/i;
@@ -82,92 +92,78 @@ function settingsError(message: string): never {
     redirect(`/settings?error=${encodeURIComponent(message)}`);
 }
 
-function priority(formData: FormData, name: string): number {
-    const value = Number(formData.get(name));
-    return Number.isInteger(value) && value >= 1 && value <= PROVIDERS.length ? value : PROVIDERS.length;
+const KEY_PREFIX: Partial<Record<Kind, string>> = { claude: "sk-ant-", openai: "sk-" };
+
+function checkUrl(value: string, name: string) {
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        settingsError(`${name}: 서버 주소가 올바른 URL이 아닙니다.`);
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+        settingsError(`${name}: 서버 주소는 http(s)여야 합니다.`);
 }
 
-function apiKey(formData: FormData, name: string, prefix: string, label: string): string | null {
-    const value = text(formData, name);
-    if (value && (/\s/.test(value) || !value.startsWith(prefix))) {
-        settingsError(`${label} API 키는 ${prefix}로 시작하는 값이어야 합니다.`);
-    }
-    return value || null;
+export async function addConnectionAction(kind: Kind) {
+    if (!KINDS.includes(kind)) return;
+    const id = await addConnection(kind);
+    revalidatePath("/settings");
+    redirect(`/settings?open=${id}`);
+}
+
+export async function deleteConnectionAction(id: number) {
+    await deleteConnection(id);
+    revalidatePath("/settings");
+    redirect("/settings");
 }
 
 export async function saveSettingsAction(formData: FormData) {
-    const enabled = Object.fromEntries(PROVIDERS.map((id) => [id, formData.get(`${id}Enabled`) === "on"])) as Record<
-        Provider,
-        boolean
-    >;
-    const priorities = Object.fromEntries(PROVIDERS.map((id) => [id, priority(formData, `${id}Priority`)])) as Record<
-        Provider,
-        number
-    >;
-    const active = PROVIDERS.filter((id) => enabled[id]);
-    if (active.length === 0) settingsError("모델을 하나 이상 사용으로 선택해 주세요.");
-    if (new Set(active.map((id) => priorities[id])).size !== active.length) {
-        settingsError("사용하는 모델끼리 우선순위가 겹치지 않게 정해 주세요.");
-    }
-
-    const claudeModelLog = text(formData, "claudeModelLog");
-    const claudeModelNotes = text(formData, "claudeModelNotes");
+    const connections = new Map((await listConnections()).map((connection) => [connection.id, connection]));
+    const order = formData
+        .getAll("order")
+        .map(Number)
+        .filter((id) => connections.has(id));
     const models: readonly string[] = CLAUDE_MODELS;
-    if (!models.includes(claudeModelLog) || !models.includes(claudeModelNotes)) {
-        settingsError("Claude 모델을 목록에서 골라 주세요.");
-    }
-    const anthropicApiKey = apiKey(formData, "anthropicApiKey", "sk-ant-", "Claude");
 
-    const openaiApiKey = apiKey(formData, "openaiApiKey", "sk-", "OpenAI");
-    const openaiModelLog = text(formData, "openaiModelLog");
-    const openaiModelNotes = text(formData, "openaiModelNotes");
-    if (enabled.openai && !openaiModelLog) settingsError("OpenAI를 쓰려면 로그 작성 모델 이름이 필요합니다.");
-
-    const localBaseUrl = text(formData, "localBaseUrl");
-    if (localBaseUrl) {
-        let url: URL;
-        try {
-            url = new URL(localBaseUrl);
-        } catch {
-            settingsError("로컬 서버 주소가 올바른 URL이 아닙니다.");
+    const inputs: ConnectionInput[] = order.map((id, index) => {
+        const kind = connections.get(id)!.kind;
+        const field = (name: string) => text(formData, `c${id}_${name}`);
+        const name = field("name").slice(0, 60) || KIND_LABEL[kind];
+        const enabled = formData.get(`c${id}_enabled`) === "on";
+        const apiKey = field("apiKey");
+        const prefix = KEY_PREFIX[kind];
+        if (apiKey && (/\s/.test(apiKey) || (prefix && !apiKey.startsWith(prefix)))) {
+            settingsError(`${name}: API 키는 ${prefix ?? "공백 없는 값"}로 시작해야 합니다.`);
         }
-        if (url.protocol !== "http:" && url.protocol !== "https:") {
-            settingsError("로컬 서버 주소는 http(s)여야 합니다.");
-        }
-    }
-    const localModelLog = text(formData, "localModelLog");
-    const localModelNotes = text(formData, "localModelNotes");
-    if (enabled.local && (!localBaseUrl || !localModelLog)) {
-        settingsError("로컬 모델을 쓰려면 서버 주소와 로그 작성 모델 이름이 필요합니다.");
-    }
+        const baseUrl = field("baseUrl");
+        if (baseUrl) checkUrl(baseUrl, name);
+        const modelLog = field("modelLog").slice(0, 100);
+        const modelNotes = field("modelNotes").slice(0, 100) || modelLog;
 
-    await saveSettings({
-        claude: {
-            enabled: enabled.claude,
-            priority: priorities.claude,
-            apiKey: anthropicApiKey,
-            clearKey: formData.get("clearAnthropicKey") === "on",
-            modelLog: claudeModelLog,
-            modelNotes: claudeModelNotes,
-        },
-        openai: {
-            enabled: enabled.openai,
-            priority: priorities.openai,
-            apiKey: openaiApiKey,
-            clearKey: formData.get("clearOpenaiKey") === "on",
-            modelLog: openaiModelLog.slice(0, 100) || null,
-            modelNotes: (openaiModelNotes || openaiModelLog).slice(0, 100) || null,
-        },
-        local: {
-            enabled: enabled.local,
-            priority: priorities.local,
-            baseUrl: localBaseUrl.replace(/\/+$/, "") || null,
-            apiKey: text(formData, "localApiKey") || null,
-            clearKey: formData.get("clearLocalKey") === "on",
-            modelLog: localModelLog.slice(0, 100) || null,
-            modelNotes: (localModelNotes || localModelLog).slice(0, 100) || null,
-        },
+        if (kind === "claude" && (!models.includes(modelLog) || !models.includes(modelNotes))) {
+            settingsError(`${name}: Claude 모델을 목록에서 골라 주세요.`);
+        }
+        if (enabled && kind === "local" && !baseUrl) settingsError(`${name}: 서버 주소가 필요합니다.`);
+        if (enabled && !modelLog) settingsError(`${name}: 로그 작성 모델 이름이 필요합니다.`);
+
+        return {
+            id,
+            name,
+            enabled,
+            priority: index + 1,
+            apiKey: apiKey || null,
+            clearKey: formData.get(`c${id}_clearKey`) === "on",
+            baseUrl: kind === "local" ? baseUrl.replace(/\/+$/, "") || null : null,
+            modelLog: modelLog || null,
+            modelNotes: modelNotes || null,
+        };
     });
+    if (inputs.length > 0 && !inputs.some((input) => input.enabled)) {
+        settingsError("연결을 하나 이상 사용으로 선택해 주세요.");
+    }
+
+    await saveConnections(inputs);
     revalidatePath("/settings");
     redirect("/settings?saved=1");
 }

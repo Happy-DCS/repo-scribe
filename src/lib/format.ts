@@ -13,8 +13,8 @@ export function formatKst(date: Date | string | null | undefined): string {
 }
 
 export function formatUsd(value: number | string | null | undefined): string {
-    const amount = Number(value ?? 0);
-    return `$${amount.toFixed(4)}`;
+    if (value === null || value === undefined) return "추정 불가";
+    return `$${Number(value).toFixed(4)}`;
 }
 
 export function shortSha(sha: string | null | undefined): string {

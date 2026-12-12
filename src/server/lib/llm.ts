@@ -10,7 +10,9 @@ const PRICES_PER_MTOK: Record<string, { input: number; output: number; cacheRead
 
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-const DEFAULT_MAX_TOKENS = 16000;
+const OPENAI_URL = "https://api.openai.com/v1";
+const REMOTE_TIMEOUT_MS = 3 * 60 * 1000;
+const LOCAL_TIMEOUT_MS = 10 * 60 * 1000;
 
 export type Usage = {
     input_tokens?: number | null;
@@ -21,18 +23,38 @@ export type Usage = {
 
 export type JsonFormat = { type: "json_schema"; schema: Record<string, unknown> };
 
-export type GenerateResult = { text: string; model: string; stopReason: string | null; usage: Usage; costUsd: number };
+export type CallResult = {
+    text: string;
+    model: string;
+    stopReason: "end_turn" | "max_tokens" | string | null;
+    usage: Usage;
+    costUsd: number | null;
+};
 
-const globalForClient = globalThis as unknown as { anthropic?: Anthropic };
+export type CallOptions = {
+    model: string;
+    system: string;
+    content: string;
+    effort?: "low" | "medium" | "high";
+    format?: JsonFormat;
+    maxTokens?: number;
+};
 
-function client(): Anthropic {
-    globalForClient.anthropic ??= new Anthropic();
-    return globalForClient.anthropic;
+const globalForClients = globalThis as unknown as { anthropicClients?: Map<string, Anthropic> };
+const clients = (globalForClients.anthropicClients ??= new Map());
+
+function anthropic(apiKey: string): Anthropic {
+    let client = clients.get(apiKey);
+    if (!client) {
+        client = new Anthropic({ apiKey });
+        clients.set(apiKey, client);
+    }
+    return client;
 }
 
-export function estimateCost(model: string, usage: Usage): number {
+export function estimateCost(model: string, usage: Usage): number | null {
     const price = PRICES_PER_MTOK[model];
-    if (!price) return 0;
+    if (!price) return null;
     const cost =
         (usage.input_tokens ?? 0) * price.input +
         (usage.cache_creation_input_tokens ?? 0) * price.cacheWrite +
@@ -41,75 +63,118 @@ export function estimateCost(model: string, usage: Usage): number {
     return cost / 1_000_000;
 }
 
-async function recordUsage(
-    feature: string,
-    model: string,
-    repoId: number | null,
-    usage: Usage,
-    costUsd: number,
-    stopReason: string | null,
-) {
+export async function recordUsage(entry: {
+    feature: string;
+    model: string;
+    repoId: number | null;
+    usage: Usage;
+    costUsd: number | null;
+    stopReason: string | null;
+}) {
     await execute(
         `INSERT INTO llm_usage (feature, model, repo_id, input_tokens, output_tokens, cache_creation_input_tokens,
                                 cache_read_input_tokens, cost_usd, stop_reason, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-            feature,
-            model,
-            repoId,
-            usage.input_tokens ?? 0,
-            usage.output_tokens ?? 0,
-            usage.cache_creation_input_tokens ?? 0,
-            usage.cache_read_input_tokens ?? 0,
-            costUsd,
-            stopReason,
+            entry.feature,
+            entry.model.slice(0, 60),
+            entry.repoId,
+            entry.usage.input_tokens ?? 0,
+            entry.usage.output_tokens ?? 0,
+            entry.usage.cache_creation_input_tokens ?? 0,
+            entry.usage.cache_read_input_tokens ?? 0,
+            entry.costUsd,
+            entry.stopReason?.slice(0, 30) ?? null,
             new Date(),
         ],
-    );
+    ).catch((err: Error) => console.error("LLM 사용 기록 실패:", err.message));
 }
 
-export async function generate(options: {
-    feature: string;
-    model: string;
-    system: string;
-    content: string;
-    effort?: "low" | "medium" | "high";
-    format?: JsonFormat;
-    repoId?: number | null;
-    maxTokens?: number;
-}): Promise<GenerateResult> {
-    const { feature, model, system, content, effort = "medium", format, repoId = null } = options;
+export async function callClaude(apiKey: string, options: CallOptions): Promise<CallResult> {
+    const { model, system, content, effort = "medium", format } = options;
     const params = {
         model,
-        max_tokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+        max_tokens: options.maxTokens ?? 16000,
         system,
         messages: [{ role: "user" as const, content }],
         output_config: format ? { effort, format } : { effort },
     };
-
+    const client = anthropic(apiKey);
     const message = FALLBACK_MODELS.has(model)
-        ? await client()
-              .beta.messages.stream({ ...params, betas: [FALLBACK_BETA], fallbacks: "default" } as never)
+        ? await client.beta.messages
+              .stream({ ...params, betas: [FALLBACK_BETA], fallbacks: "default" } as never)
               .finalMessage()
-        : await client()
-              .messages.stream(params as never)
-              .finalMessage();
+        : await client.messages.stream(params as never).finalMessage();
 
     const servedModel = message.model ?? model;
-    const text = message.content
-        .filter((block) => block.type === "text")
-        .map((block) => (block as { text: string }).text)
-        .join("");
     const usage = message.usage as Usage;
-    const costUsd = estimateCost(servedModel, usage);
-
-    await recordUsage(feature, servedModel, repoId, usage, costUsd, message.stop_reason).catch((err: Error) =>
-        console.error("LLM 사용 기록 실패:", err.message),
-    );
-    return { text, model: servedModel, stopReason: message.stop_reason, usage, costUsd };
+    return {
+        text: message.content
+            .filter((block) => block.type === "text")
+            .map((block) => (block as { text: string }).text)
+            .join(""),
+        model: servedModel,
+        stopReason: message.stop_reason,
+        usage,
+        costUsd: estimateCost(servedModel, usage),
+    };
 }
 
-export async function countTokens(model: string, system: string, content: string): Promise<number> {
-    const result = await client().messages.countTokens({ model, system, messages: [{ role: "user", content }] });
+export async function callOpenAiCompatible(
+    target: { baseUrl: string | null; apiKey: string | null; local: boolean },
+    options: CallOptions,
+): Promise<CallResult> {
+    const baseUrl = (target.baseUrl ?? OPENAI_URL).replace(/\/+$/, "");
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            ...(target.apiKey ? { Authorization: `Bearer ${target.apiKey}` } : {}),
+        },
+        body: JSON.stringify({
+            model: options.model,
+            messages: [
+                { role: "system", content: options.system },
+                { role: "user", content: options.content },
+            ],
+            ...(options.maxTokens ? { max_completion_tokens: options.maxTokens } : {}),
+            ...(options.format
+                ? {
+                      response_format: {
+                          type: "json_schema",
+                          json_schema: { name: "output", schema: options.format.schema, strict: true },
+                      },
+                  }
+                : {}),
+        }),
+        signal: AbortSignal.timeout(target.local ? LOCAL_TIMEOUT_MS : REMOTE_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        const detail = (await response.text().catch(() => "")).slice(0, 200);
+        throw new Error(`응답 ${response.status}${detail ? `: ${detail}` : ""}`);
+    }
+
+    const data = (await response.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    const choice = data.choices?.[0];
+    const finish = choice?.finish_reason ?? null;
+    return {
+        text: choice?.message?.content ?? "",
+        model: data.model ?? options.model,
+        stopReason: finish === "stop" ? "end_turn" : finish === "length" ? "max_tokens" : finish,
+        usage: { input_tokens: data.usage?.prompt_tokens ?? 0, output_tokens: data.usage?.completion_tokens ?? 0 },
+        costUsd: target.local ? 0 : null,
+    };
+}
+
+export async function countClaudeTokens(apiKey: string, model: string, system: string, content: string) {
+    const result = await anthropic(apiKey).messages.countTokens({
+        model,
+        system,
+        messages: [{ role: "user", content }],
+    });
     return result.input_tokens;
 }

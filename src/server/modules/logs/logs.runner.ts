@@ -92,8 +92,9 @@ export type RunResult =
           body: string;
           commitList: string;
           costUsd: number;
+          via: string;
       }
-    | { status: "recorded"; kind: string; logId: number; title: string; costUsd: number };
+    | { status: "recorded"; kind: string; logId: number; title: string; costUsd: number; via: string };
 
 export async function runRepo(repo: Repo, mode: RunMode, baseOverride: string | null = null): Promise<RunResult> {
     const account = await requireAccount();
@@ -135,6 +136,7 @@ export async function runRepo(repo: Repo, mode: RunMode, baseOverride: string | 
             body: log.body,
             commitList: commitList(sources.commits),
             costUsd,
+            via: log.via,
         };
     }
 
@@ -146,5 +148,5 @@ export async function runRepo(repo: Repo, mode: RunMode, baseOverride: string | 
         removed,
         log,
     });
-    return { status: "recorded", kind: inspection.kind, logId, title: log.title, costUsd };
+    return { status: "recorded", kind: inspection.kind, logId, title: log.title, costUsd, via: log.via };
 }

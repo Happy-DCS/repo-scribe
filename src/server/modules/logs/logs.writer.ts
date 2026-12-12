@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { env } from "@/server/lib/env";
 import type { CommitDetail, PullRequest } from "@/server/lib/github";
-import { countTokens, estimateCost, generate, type JsonFormat } from "@/server/lib/llm";
+import type { JsonFormat } from "@/server/lib/llm";
+
+import { estimateCostFor, estimateInput, generate } from "../models/models.service";
 
 import { buildLogInput, noteBatches, shortSha, type CommitNote, type HistoryChange } from "./logs.input";
 
@@ -100,6 +101,7 @@ export type WrittenLog = {
     suspiciousInputs: Array<{ ref: string; reason: string }>;
     notes: CommitNote[];
     costUsd: { notes: number; log: number };
+    via: string;
 };
 
 function readPrompt(name: string): string {
@@ -132,17 +134,22 @@ async function writeNotes(sources: LogSources): Promise<{ notes: CommitNote[]; c
     const notes: CommitNote[] = [];
     let costUsd = 0;
     for (const batch of noteBatches(sources.commits)) {
-        const result = await generate({
-            feature: "log_notes",
-            model: env.modelNotes,
-            system: NOTES_SYSTEM,
-            content: batch,
-            effort: "low",
-            format: NOTES_FORMAT,
-            repoId: sources.repoId,
-        });
-        costUsd += result.costUsd;
-        if (result.stopReason !== "end_turn") continue;
+        let result;
+        try {
+            result = await generate({
+                feature: "log_notes",
+                step: "notes",
+                system: NOTES_SYSTEM,
+                content: batch,
+                effort: "low",
+                format: NOTES_FORMAT,
+                repoId: sources.repoId,
+            });
+        } catch (err) {
+            console.error("커밋 메모 생성 실패, 메모 없이 진행:", (err as Error).message);
+            continue;
+        }
+        costUsd += result.costUsd ?? 0;
         const parsed = JSON.parse(result.text) as { notes?: CommitNote[] };
         for (const note of parsed.notes ?? []) {
             notes.push({
@@ -168,17 +175,13 @@ export async function writeLog(sources: LogSources): Promise<WrittenLog> {
     const notes = await writeNotes(sources);
     const result = await generate({
         feature: "log",
-        model: env.modelLog,
+        step: "log",
         system: logSystem(),
         content: logContent(sources, notes.notes, period),
         effort: "medium",
         format: LOG_FORMAT,
         repoId: sources.repoId,
     });
-    if (result.stopReason !== "end_turn") {
-        throw new Error(`로그 생성이 끝까지 되지 않았습니다 (stop_reason: ${result.stopReason})`);
-    }
-
     const parsed = JSON.parse(result.text) as {
         title: string;
         tags: string[];
@@ -192,23 +195,36 @@ export async function writeLog(sources: LogSources): Promise<WrittenLog> {
         period,
         suspiciousInputs: parsed.suspicious_inputs ?? [],
         notes: notes.notes,
-        costUsd: { notes: notes.costUsd, log: result.costUsd },
+        costUsd: { notes: notes.costUsd, log: result.costUsd ?? 0 },
+        via: `${result.connection} · ${result.model}`,
     };
 }
 
 export async function estimateLog(sources: LogSources) {
     let notesInput = 0;
-    for (const batch of noteBatches(sources.commits))
-        notesInput += await countTokens(env.modelNotes, NOTES_SYSTEM, batch);
+    let notesExact = true;
+    let notesModel = "";
+    for (const batch of noteBatches(sources.commits)) {
+        const estimate = await estimateInput("notes", NOTES_SYSTEM, batch);
+        notesInput += estimate.input;
+        notesExact &&= estimate.exact;
+        notesModel = estimate.model;
+    }
     const notesOutput = sources.commits.length * NOTE_OUTPUT_PER_COMMIT;
-    const logInput =
-        (await countTokens(env.modelLog, logSystem(), logContent(sources, [], commitPeriod(sources.commits)))) +
-        sources.commits.length * NOTE_INPUT_PER_COMMIT;
-    const notesCost = estimateCost(env.modelNotes, { input_tokens: notesInput, output_tokens: notesOutput });
-    const logCost = estimateCost(env.modelLog, { input_tokens: logInput, output_tokens: LOG_OUTPUT_TOKENS });
+    const log = await estimateInput("log", logSystem(), logContent(sources, [], commitPeriod(sources.commits)));
+    const logInput = log.input + sources.commits.length * NOTE_INPUT_PER_COMMIT;
+    const notesCost = await estimateCostFor("notes", notesInput, notesOutput);
+    const logCost = await estimateCostFor("log", logInput, LOG_OUTPUT_TOKENS);
     return {
-        notes: { model: env.modelNotes, input: notesInput, output: notesOutput, costUsd: notesCost },
-        log: { model: env.modelLog, input: logInput, output: LOG_OUTPUT_TOKENS, costUsd: logCost },
-        totalUsd: notesCost + logCost,
+        connection: log.connection,
+        notes: {
+            model: notesModel || log.model,
+            input: notesInput,
+            output: notesOutput,
+            costUsd: notesCost,
+            exact: notesExact,
+        },
+        log: { model: log.model, input: logInput, output: LOG_OUTPUT_TOKENS, costUsd: logCost, exact: log.exact },
+        totalUsd: notesCost === null || logCost === null ? null : notesCost + logCost,
     };
 }

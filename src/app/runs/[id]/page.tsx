@@ -70,13 +70,18 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
                             <tr key={step}>
                                 <td>{step === "notes" ? "커밋 메모" : "로그 작성"}</td>
                                 <td className="mono">{result.estimate[step].model}</td>
-                                <td>{result.estimate[step].input.toLocaleString()}</td>
+                                <td>
+                                    {result.estimate[step].input.toLocaleString()}
+                                    {!result.estimate[step].exact && <span className="muted"> (근사)</span>}
+                                </td>
                                 <td>{result.estimate[step].output.toLocaleString()}</td>
                                 <td>{formatUsd(result.estimate[step].costUsd)}</td>
                             </tr>
                         ))}
                         <tr>
-                            <td colSpan={4}>합계 · 커밋 {result.commits}개</td>
+                            <td colSpan={4}>
+                                합계 · 커밋 {result.commits}개 · 1순위 연결 {result.estimate.connection}
+                            </td>
                             <td>{formatUsd(result.estimate.totalUsd)}</td>
                         </tr>
                     </tbody>
@@ -92,7 +97,9 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
                                 {tag}
                             </span>
                         ))}
-                        <span className="muted">{formatUsd(result.costUsd)} · 저장되지 않은 미리보기</span>
+                        <span className="muted">
+                            {formatUsd(result.costUsd)} · {result.via} · 저장되지 않은 미리보기
+                        </span>
                     </div>
                     <div className="log-body">
                         <Markdown>{`${result.body}\n\n### 커밋\n${result.commitList}`}</Markdown>
@@ -103,7 +110,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
             {result?.status === "recorded" && (
                 <p>
                     <Link href={`/logs/${result.logId}`}>{result.title}</Link> 로그를 기록했습니다 (
-                    {formatUsd(result.costUsd)}).
+                    {formatUsd(result.costUsd)} · {result.via}).
                 </p>
             )}
         </section>

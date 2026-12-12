@@ -139,3 +139,28 @@ export async function saveConnections(inputs: ConnectionInput[]) {
         connection.release();
     }
 }
+
+export type ActiveConnection = {
+    id: number | null;
+    kind: Kind;
+    name: string;
+    apiKey: string | null;
+    baseUrl: string | null;
+    modelLog: string;
+    modelNotes: string;
+};
+
+export async function listActiveConnections(): Promise<ActiveConnection[]> {
+    const rows = await queryRows<ConnectionRow>(
+        "SELECT * FROM model_connections WHERE enabled = 1 AND model_log IS NOT NULL ORDER BY priority, id",
+    );
+    return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        name: row.name,
+        apiKey: row.api_key_encrypted ? decrypt(row.api_key_encrypted) : null,
+        baseUrl: row.base_url,
+        modelLog: row.model_log!,
+        modelNotes: row.model_notes || row.model_log!,
+    }));
+}

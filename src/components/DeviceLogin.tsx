@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { pollLogin, startLogin } from "@/app/actions";
 
 import { GithubMark } from "./GithubMark";
+import { SettingsLink } from "./SettingsLink";
 
 type Login = Awaited<ReturnType<typeof startLogin>>;
 
@@ -65,6 +66,7 @@ export function DeviceLogin() {
             <button className="btn btn-small btn-primary" onClick={begin} disabled={starting || Boolean(login)}>
                 {starting ? "준비 중…" : "GitHub로 로그인"}
             </button>
+            <SettingsLink />
             {(login || error) && (
                 <div className="popover" role="dialog" aria-label="GitHub 로그인">
                     {login ? (

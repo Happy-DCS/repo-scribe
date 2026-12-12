@@ -257,6 +257,14 @@ code,
     width: 100%;
 }
 
+.gh-line-action {
+    margin-left: auto;
+}
+
+.gh-status .btn[aria-current="page"] {
+    background: var(--active);
+}
+
 .btn-small {
     padding: 3px 10px;
     font-size: 13px;
@@ -399,6 +407,10 @@ code,
 
 .icon-btn[aria-expanded="true"] {
     background: var(--active);
+}
+
+.gh-line-action .icon-btn:hover {
+    color: var(--critical);
 }
 
 .icon-btn:disabled {

@@ -20,8 +20,4 @@ export const env = {
         const slug = process.env.GITHUB_APP_SLUG?.trim();
         return slug ? `https://github.com/apps/${slug}/installations/new` : null;
     },
-    modelLog: process.env.MODEL_LOG?.trim() || "claude-sonnet-5-5",
-    modelNotes: process.env.MODEL_NOTES?.trim() || "claude-haiku-5-5",
-    logTime: process.env.LOG_TIME?.trim() || "23:30",
-    logSchedule: (process.env.LOG_SCHEDULE?.trim() || "on") !== "off",
 };

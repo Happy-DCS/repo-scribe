@@ -1,4 +1,3 @@
-import { env } from "@/server/lib/env";
 import {
     callClaude,
     callOpenAiCompatible,
@@ -25,21 +24,8 @@ export class NoConnectionError extends Error {
 
 async function connections(): Promise<ActiveConnection[]> {
     const active = await listActiveConnections();
-    if (active.length > 0) return active;
-
-    const envKey = process.env.ANTHROPIC_API_KEY?.trim();
-    if (!envKey) throw new NoConnectionError();
-    return [
-        {
-            id: null,
-            kind: "claude",
-            name: ".env.local",
-            apiKey: envKey,
-            baseUrl: null,
-            modelLog: env.modelLog,
-            modelNotes: env.modelNotes,
-        },
-    ];
+    if (active.length === 0) throw new NoConnectionError();
+    return active;
 }
 
 function modelFor(connection: ActiveConnection, step: Step): string {

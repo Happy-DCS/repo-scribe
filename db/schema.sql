@@ -126,3 +126,10 @@ CREATE TABLE IF NOT EXISTS integrations (
     PRIMARY KEY (id),
     UNIQUE KEY uq_integrations_token_hash (token_hash)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS preferences (
+    name VARCHAR(40) NOT NULL,
+    value VARCHAR(200) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    PRIMARY KEY (name)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

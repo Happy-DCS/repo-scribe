@@ -3,14 +3,21 @@ import { Integrations } from "@/components/Integrations";
 import { listIntegrations, SCOPE_LABEL, SCOPES } from "@/server/modules/integrations/integrations.service";
 import { CLAUDE_MODELS, listConnections } from "@/server/modules/settings/settings.service";
 
-import { saveSettingsAction } from "../actions";
+import { getSchedule } from "@/server/modules/schedule/schedule.service";
+
+import { saveScheduleAction, saveSettingsAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
     const params = await searchParams;
-    const [connections, integrations] = await Promise.all([listConnections(), listIntegrations()]);
+    const [connections, integrations, schedule] = await Promise.all([
+        listConnections(),
+        listIntegrations(),
+        getSchedule(),
+    ]);
     const saved = params.saved === "1";
+    const scheduleSaved = params.saved === "schedule";
     const error = typeof params.error === "string" ? params.error : null;
     const openId = typeof params.open === "string" ? Number(params.open) : null;
     const listKey = connections
@@ -24,6 +31,30 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </div>
             {saved && <p className="notice">저장했습니다.</p>}
             {error && <p className="notice error">{error}</p>}
+
+            {scheduleSaved && <p className="notice">매일 확인 설정을 저장했습니다. 워커가 1분 안에 반영합니다.</p>}
+            <form action={saveScheduleAction} className="settings-form">
+                <fieldset className="settings-group">
+                    <legend>매일 확인</legend>
+                    <p className="muted settings-help">
+                        정한 시각(한국 시간)에 추적 중인 저장소를 확인해 새 커밋이 있으면 로그를 기록합니다. 그 시각에
+                        PC가 꺼져 있었다면 워커가 다시 켜질 때 이어서 확인합니다.
+                    </p>
+                    <div className="row">
+                        <label className="row">
+                            <input type="checkbox" name="enabled" defaultChecked={schedule.enabled} />
+                            매일 확인 사용
+                        </label>
+                        <label className="row">
+                            시각
+                            <input type="time" name="time" defaultValue={schedule.time} required />
+                        </label>
+                        <button className="btn btn-primary" type="submit">
+                            저장
+                        </button>
+                    </div>
+                </fieldset>
+            </form>
 
             <form action={saveSettingsAction} className="settings-form">
                 <fieldset className="settings-group">

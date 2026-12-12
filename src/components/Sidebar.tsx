@@ -1,4 +1,5 @@
 import { env } from "@/server/lib/env";
+import { getSchedule, scheduleText } from "@/server/modules/schedule/schedule.service";
 import type { Account } from "@/server/modules/account/account.service";
 import type { Repo } from "@/server/modules/repos/repos.service";
 
@@ -6,13 +7,13 @@ import { GithubStatus } from "./GithubStatus";
 import { RepoNav } from "./RepoNav";
 import { SideHead } from "./SideHead";
 
-export function Sidebar({ account, repos }: { account: Account | null; repos: Repo[] }) {
+export async function Sidebar({ account, repos }: { account: Account | null; repos: Repo[] }) {
     return (
         <aside className="sidebar" id="sidebar">
             <SideHead
                 canAdd={Boolean(account)}
                 installUrl={env.githubInstallUrl}
-                scheduleText={env.logSchedule ? `매일 ${env.logTime} 확인` : "자동 확인 꺼짐"}
+                scheduleText={scheduleText(await getSchedule())}
             />
             <RepoNav
                 canAdd={Boolean(account)}

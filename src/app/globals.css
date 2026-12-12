@@ -1017,3 +1017,10 @@ tr:last-child td {
     overflow-wrap: anywhere;
     user-select: all;
 }
+
+input[type="time"] {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--page);
+}

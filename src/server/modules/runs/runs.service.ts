@@ -88,6 +88,14 @@ export async function failRun(id: number, error: string) {
     ]);
 }
 
+export async function hasScheduledRunSince(repoId: number, since: Date): Promise<boolean> {
+    const rows = await queryRows<{ id: number }>(
+        "SELECT id FROM runs WHERE repo_id = ? AND trigger_source = 'schedule' AND created_at >= ? LIMIT 1",
+        [repoId, since],
+    );
+    return rows.length > 0;
+}
+
 export async function resetStaleRuns() {
     await execute("UPDATE runs SET status = 'queued', started_at = NULL WHERE status = 'running'");
 }

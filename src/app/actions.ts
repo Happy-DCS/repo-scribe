@@ -29,6 +29,7 @@ import {
     updateRepo,
 } from "@/server/modules/repos/repos.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
+import { isValidTime, saveSchedule } from "@/server/modules/schedule/schedule.service";
 import {
     addConnection,
     CLAUDE_MODELS,
@@ -254,4 +255,12 @@ export async function reissueTokenAction(id: number) {
 export async function deleteIntegrationAction(id: number) {
     await deleteIntegration(id);
     revalidatePath("/settings");
+}
+
+export async function saveScheduleAction(formData: FormData) {
+    const time = text(formData, "time");
+    if (!isValidTime(time)) redirect(`/settings?error=${encodeURIComponent("확인 시각은 HH:MM 형식이어야 합니다.")}`);
+    await saveSchedule({ enabled: formData.get("enabled") === "on", time });
+    revalidatePath("/", "layout");
+    redirect("/settings?saved=schedule");
 }

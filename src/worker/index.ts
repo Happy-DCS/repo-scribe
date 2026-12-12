@@ -1,18 +1,43 @@
-import { env } from "@/server/lib/env";
 import { runRepo } from "@/server/modules/logs/logs.runner";
 import { getRepo, listRepos, markChecked } from "@/server/modules/repos/repos.service";
-import { claimNextRun, enqueueRun, failRun, finishRun, resetStaleRuns } from "@/server/modules/runs/runs.service";
+import {
+    claimNextRun,
+    enqueueRun,
+    failRun,
+    finishRun,
+    hasScheduledRunSince,
+    resetStaleRuns,
+} from "@/server/modules/runs/runs.service";
+import { getSchedule } from "@/server/modules/schedule/schedule.service";
 
 import { lastSlot, nextSlot, parseTime } from "./schedule";
 
 const POLL_MS = 3000;
+const SCHEDULE_TICK_MS = 60 * 1000;
 
 let stopping = false;
 
-async function scheduleAll(missedBefore: Date | null) {
+let announced = "";
+
+async function scheduleDue() {
+    const schedule = await getSchedule();
+    const state = schedule.enabled ? schedule.time : "off";
+    if (!schedule.enabled) {
+        if (announced !== state) console.log("매일 확인이 꺼져 있습니다 (설정에서 켤 수 있음)");
+        announced = state;
+        return;
+    }
+    const time = parseTime(schedule.time);
+    const now = new Date();
+    const slot = lastSlot(now, time);
+    if (announced !== state)
+        console.log(`매일 ${schedule.time} 확인 · 다음 확인: ${nextSlot(now, time).toISOString()}`);
+    announced = state;
+
     for (const repo of await listRepos()) {
         if (!repo.enabled || repo.access_status === "lost") continue;
-        if (missedBefore && repo.last_checked_at && repo.last_checked_at >= missedBefore) continue;
+        if (repo.last_checked_at && repo.last_checked_at >= slot) continue;
+        if (await hasScheduledRunSince(repo.id, slot)) continue;
         await enqueueRun(repo.id, "record", "schedule");
     }
 }
@@ -52,22 +77,9 @@ async function loop() {
 }
 
 function startSchedule() {
-    if (!env.logSchedule) {
-        console.log("매일 확인이 꺼져 있습니다 (LOG_SCHEDULE=off)");
-        return;
-    }
-    const time = parseTime(env.logTime);
-    scheduleAll(lastSlot(new Date(), time)).catch((err: Error) => console.error("밀린 확인 예약 실패:", err.message));
-
-    const arm = () => {
-        const at = nextSlot(new Date(), time);
-        console.log(`다음 확인: ${at.toISOString()}`);
-        setTimeout(async () => {
-            await scheduleAll(null).catch((err: Error) => console.error("매일 확인 예약 실패:", err.message));
-            arm();
-        }, at.getTime() - Date.now());
-    };
-    arm();
+    const tick = () => scheduleDue().catch((err: Error) => console.error("매일 확인 예약 실패:", err.message));
+    void tick();
+    setInterval(tick, SCHEDULE_TICK_MS);
 }
 
 async function main() {

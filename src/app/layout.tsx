@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { GithubStatus } from "@/components/GithubStatus";
+import { NavToggle } from "@/components/NavToggle";
 import { Sidebar } from "@/components/Sidebar";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
 import { getAccount } from "@/server/modules/account/account.service";
@@ -29,9 +30,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <html lang="ko" data-theme={theme ?? undefined}>
             <body>
                 <header className="gnb">
-                    <Link href="/" className="brand">
-                        repo-scribe
-                    </Link>
+                    <div className="gnb-left">
+                        <NavToggle />
+                        <Link href="/" className="brand">
+                            repo-scribe
+                        </Link>
+                    </div>
                     <div className="gnb-right">
                         <GithubStatus account={account} />
                         <ThemeToggle initial={theme} />

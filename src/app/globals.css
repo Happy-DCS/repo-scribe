@@ -180,6 +180,29 @@ code,
     text-decoration: none;
 }
 
+.gnb-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: -8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.nav-toggle:hover {
+    background: var(--hover);
+}
+
 .gnb-right {
     display: flex;
     align-items: center;
@@ -349,7 +372,6 @@ code,
 
 .main {
     min-width: 0;
-    max-width: 960px;
     width: 100%;
     padding: 24px 24px 64px;
     display: grid;
@@ -362,11 +384,37 @@ code,
         grid-template-columns: 1fr;
     }
 
+    .nav-toggle {
+        display: inline-flex;
+    }
+
     .sidebar {
-        position: static;
-        height: auto;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
+        position: fixed;
+        top: 56px;
+        left: 0;
+        z-index: 20;
+        width: min(280px, 85vw);
+        height: calc(100vh - 56px);
+        height: calc(100dvh - 56px);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition:
+            transform 0.2s ease,
+            visibility 0.2s;
+    }
+
+    body[data-nav="open"] .sidebar {
+        transform: none;
+        visibility: visible;
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
+    }
+
+    body[data-nav="open"] .frame::before {
+        content: "";
+        position: fixed;
+        inset: 56px 0 0;
+        z-index: 15;
+        background: rgba(0, 0, 0, 0.35);
     }
 
     .gnb-github .muted {

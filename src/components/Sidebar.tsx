@@ -6,7 +6,7 @@ import { RepoNav } from "./RepoNav";
 
 export function Sidebar({ account, repos }: { account: Account | null; repos: Repo[] }) {
     return (
-        <aside className="sidebar">
+        <aside className="sidebar" id="sidebar">
             <div className="side-head">
                 <h2>추적 중인 저장소</h2>
                 <span className="muted">{env.logSchedule ? `매일 ${env.logTime} 확인` : "자동 확인 꺼짐"}</span>

@@ -5,7 +5,7 @@ import Markdown from "react-markdown";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { formatKst, formatUsd } from "@/lib/format";
 import { getRepo } from "@/server/modules/repos/repos.service";
-import { getRun } from "@/server/modules/runs/runs.service";
+import { getRun, RUN_STATUS_LABEL } from "@/server/modules/runs/runs.service";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
                 )}
             </div>
             <p className="muted">
-                요청 {formatKst(run.created_at)} · 상태 {run.status}
+                요청 {formatKst(run.created_at)} · 상태 {RUN_STATUS_LABEL[run.status]}
                 {run.base_sha && (
                     <>
                         {" "}

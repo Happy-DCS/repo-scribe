@@ -2,12 +2,22 @@ import { execute, getDb, queryRows } from "@/server/lib/db";
 
 import type { RunMode, RunResult } from "../logs/logs.runner";
 
+export type RunStatus = "queued" | "running" | "done" | "failed" | "blocked";
+
+export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
+    queued: "대기",
+    running: "진행 중",
+    done: "완료",
+    failed: "실패",
+    blocked: "권한 없음",
+};
+
 export type RunRow = {
     id: number;
     repo_id: number;
     mode: RunMode;
     trigger_source: "manual" | "schedule";
-    status: "queued" | "running" | "done" | "failed";
+    status: RunStatus;
     base_sha: string | null;
     result: RunResult | null;
     error: string | null;
@@ -61,7 +71,9 @@ export async function claimNextRun(): Promise<RunRow | null> {
 }
 
 export async function finishRun(id: number, result: RunResult) {
-    await execute("UPDATE runs SET status = 'done', result = ?, finished_at = ? WHERE id = ?", [
+    const status: RunStatus = result.status === "skipped" && result.kind === "access_lost" ? "blocked" : "done";
+    await execute("UPDATE runs SET status = ?, result = ?, finished_at = ? WHERE id = ?", [
+        status,
         JSON.stringify(result),
         new Date(),
         id,

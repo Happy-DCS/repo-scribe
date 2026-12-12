@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
 import { listLogs } from "@/server/modules/logs/logs.store";
 import { getRepo } from "@/server/modules/repos/repos.service";
-import { listRuns, type RunRow } from "@/server/modules/runs/runs.service";
+import { listRuns, RUN_STATUS_LABEL, type RunRow } from "@/server/modules/runs/runs.service";
 
 import { GithubMark } from "@/components/GithubMark";
 import { env } from "@/server/lib/env";
@@ -14,7 +14,13 @@ import { enqueueRunAction, recheckAccessAction, removeRepoAction, updateRepoActi
 export const dynamic = "force-dynamic";
 
 const MODE_LABEL = { estimate: "비용 추정", preview: "미리보기", record: "기록" } as const;
-const STATUS_CLASS = { queued: "", running: "badge-warn", done: "badge-good", failed: "badge-bad" } as const;
+const STATUS_CLASS = {
+    queued: "",
+    running: "badge-warn",
+    done: "badge-good",
+    failed: "badge-bad",
+    blocked: "badge-bad",
+} as const;
 
 function runSummary(run: RunRow): string {
     if (run.status === "failed") return run.error ?? "실패";
@@ -128,7 +134,7 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
                 {runs.length === 0 ? (
                     <p className="muted">실행 기록이 없습니다.</p>
                 ) : (
-                    <table>
+                    <table className="runs-table">
                         <thead>
                             <tr>
                                 <th>시각</th>
@@ -148,7 +154,9 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
                                         {run.trigger_source === "schedule" && <span className="muted"> · 매일</span>}
                                     </td>
                                     <td>
-                                        <span className={`badge ${STATUS_CLASS[run.status]}`}>{run.status}</span>
+                                        <span className={`badge ${STATUS_CLASS[run.status]}`}>
+                                            {RUN_STATUS_LABEL[run.status]}
+                                        </span>
                                     </td>
                                     <td>{runSummary(run)}</td>
                                 </tr>

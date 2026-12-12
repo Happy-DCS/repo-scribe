@@ -71,10 +71,11 @@ Repository access를 바꾸면 사이드바의 새로고침 버튼으로 반영�
 | `GET /api/v1/repos/{id}`                    | `repos:read` | 저장소 하나                              |
 | `GET /api/v1/repos/{id}/logs?since=&limit=` | `logs:read`  | `since` 이후 로그, 오래된 순, 최대 100개 |
 | `GET /api/v1/logs/{id}`                     | `logs:read`  | 로그 본문과 커밋                         |
+| `GET·PUT·DELETE /api/v1/me/webhook`         | -            | 자기 받을 주소와 이벤트 조회·등록·해제   |
 
 ### push
 
-연동 설정에 받을 주소와 이벤트를 넣으면, 로그가 기록될 때 그 주소로 `POST` 한다. 받을 쪽 토큰에 `logs:read` 권한이 있어야 한다.
+받을 주소와 이벤트를 정하면, 로그가 기록될 때 그 주소로 `POST` 한다. 주소는 연동 설정에서 직접 넣거나, 받는 쪽이 켜질 때 토큰으로 `PUT /api/v1/me/webhook`을 불러 스스로 등록한다. 받을 쪽 토큰에 `logs:read` 권한이 있어야 한다.
 
 | 헤더                 | 내용                                                    |
 | -------------------- | ------------------------------------------------------- |
@@ -88,8 +89,10 @@ Repository access를 바꾸면 사이드바의 새로고침 버튼으로 반영�
 받는 쪽 예제는 `examples/receiver.mjs`에 있다.
 
 ```sh
-SCRIBE_TOKEN=rsk_… node examples/receiver.mjs
+SCRIBE_TOKEN=rsk_… SCRIBE_API=http://localhost:3300 node examples/receiver.mjs
 ```
+
+`SCRIBE_API`를 주면 켜질 때 자기 주소를 등록한다.
 
 아직 없는 것: Discord 봇 연동, 계획서·제안 관리.
 

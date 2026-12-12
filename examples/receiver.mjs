@@ -44,4 +44,14 @@ createServer((req, res) => {
         console.log(`받음: ${payload.event} (${delivery})${log ? ` — ${log.title}` : ""}`);
         res.writeHead(200).end("ok");
     });
-}).listen(PORT, "127.0.0.1", () => console.log(`수신 대기: http://127.0.0.1:${PORT}/`));
+}).listen(PORT, "127.0.0.1", async () => {
+    const url = `http://127.0.0.1:${PORT}/`;
+    console.log(`수신 대기: ${url}`);
+    if (!process.env.SCRIBE_API) return;
+    const response = await fetch(`${process.env.SCRIBE_API}/api/v1/me/webhook`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ url, events: ["log.created"] }),
+    });
+    console.log(`받을 주소 등록: ${response.status}`, (await response.json()).error?.message ?? "");
+});

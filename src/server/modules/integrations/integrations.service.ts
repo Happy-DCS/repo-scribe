@@ -183,3 +183,17 @@ export async function signingSecret(id: number): Promise<string | null> {
     );
     return rows[0] ? decrypt(rows[0].token_encrypted) : null;
 }
+
+export async function getWebhook(id: number): Promise<{ url: string | null; events: EventName[] }> {
+    const rows = await queryRows<IntegrationRow>("SELECT * FROM integrations WHERE id = ?", [id]);
+    return { url: rows[0]?.webhook_url ?? null, events: rows[0]?.events ?? [] };
+}
+
+export async function setWebhook(id: number, url: string | null, events: EventName[]) {
+    await execute("UPDATE integrations SET webhook_url = ?, events = ?, updated_at = ? WHERE id = ?", [
+        url,
+        JSON.stringify(events),
+        new Date(),
+        id,
+    ]);
+}

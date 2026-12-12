@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { disconnectAccount, pollDeviceLogin, startDeviceLogin } from "@/server/modules/account/account.service";
 import type { RunMode } from "@/server/modules/logs/logs.runner";
 import { deleteLog } from "@/server/modules/logs/logs.store";
-import { addRepo, removeRepo, updateRepo } from "@/server/modules/repos/repos.service";
+import { addRepo, listAddableRepos, removeRepo, updateRepo } from "@/server/modules/repos/repos.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
 
 const MODES: RunMode[] = ["estimate", "preview", "record"];
@@ -18,19 +18,25 @@ export async function startLogin() {
 
 export async function pollLogin(id: string) {
     const result = await pollDeviceLogin(id);
-    if (result.status === "done") revalidatePath("/");
+    if (result.status === "done") revalidatePath("/", "layout");
     return result;
 }
 
 export async function disconnect() {
     await disconnectAccount();
-    revalidatePath("/");
+    revalidatePath("/", "layout");
+}
+
+export async function listAddableAction() {
+    const repos = await listAddableRepos();
+    return repos.map(({ id, fullName, private: isPrivate }) => ({ id, fullName, private: isPrivate }));
 }
 
 export async function addRepoAction(formData: FormData) {
     const githubRepoId = Number(formData.get("githubRepoId"));
     if (!Number.isInteger(githubRepoId)) return;
     const id = await addRepo(githubRepoId);
+    revalidatePath("/", "layout");
     redirect(`/repos/${id}`);
 }
 
@@ -45,11 +51,12 @@ export async function updateRepoAction(id: number, formData: FormData) {
         enabled: formData.get("enabled") === "on",
     });
     revalidatePath(`/repos/${id}`);
-    revalidatePath("/");
+    revalidatePath("/", "layout");
 }
 
 export async function removeRepoAction(id: number) {
     await removeRepo(id);
+    revalidatePath("/", "layout");
     redirect("/");
 }
 

@@ -54,28 +54,42 @@ export function DeviceLogin() {
         }
     };
 
-    if (!login) {
-        return (
-            <div className="row">
-                <button className="btn btn-primary" onClick={begin} disabled={starting}>
-                    {starting ? "준비 중…" : "GitHub로 로그인"}
-                </button>
-                {error && <span className="muted">{error}</span>}
-            </div>
-        );
-    }
-
     return (
-        <div className="panel">
-            <p>
-                아래 코드를{" "}
-                <a href={login.verificationUri} target="_blank" rel="noreferrer">
-                    {login.verificationUri}
-                </a>
-                에 입력하세요. 입력하면 이 화면이 자동으로 바뀝니다.
-            </p>
-            <div className="code-box">{login.userCode}</div>
-            <p className="muted">코드는 {new Date(login.expiresAt).toLocaleTimeString("ko-KR")}까지 유효합니다.</p>
+        <div className="gnb-github">
+            <span className="gnb-dot gnb-dot-off" aria-hidden="true" />
+            <span className="muted">GitHub 미연결</span>
+            <button className="btn btn-small btn-primary" onClick={begin} disabled={starting || Boolean(login)}>
+                {starting ? "준비 중…" : "로그인"}
+            </button>
+            {(login || error) && (
+                <div className="popover" role="dialog" aria-label="GitHub 로그인">
+                    {login ? (
+                        <>
+                            <p>
+                                <a href={login.verificationUri} target="_blank" rel="noreferrer">
+                                    {login.verificationUri}
+                                </a>
+                                에 아래 코드를 입력하세요.
+                            </p>
+                            <div className="code-box">{login.userCode}</div>
+                            <p className="muted">
+                                {new Date(login.expiresAt).toLocaleTimeString("ko-KR")}까지 유효 · 입력하면 자동으로
+                                연결됩니다.
+                            </p>
+                            <button className="btn btn-small" onClick={() => setLogin(null)}>
+                                취소
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <p>{error}</p>
+                            <button className="btn btn-small" onClick={() => setError(null)}>
+                                닫기
+                            </button>
+                        </>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

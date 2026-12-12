@@ -6,6 +6,7 @@
     --ink-2: #666666;
     --border: rgba(11, 11, 11, 0.1);
     --hover: rgba(11, 11, 11, 0.04);
+    --active: rgba(11, 11, 11, 0.08);
     --accent: #257de0;
     --good: #006c10;
     --critical: #dc3c3d;
@@ -23,6 +24,7 @@
     --ink-2: #9c9c9c;
     --border: rgba(255, 255, 255, 0.1);
     --hover: rgba(255, 255, 255, 0.05);
+    --active: rgba(255, 255, 255, 0.1);
     --accent: #338ced;
     --good: #53c556;
     --warning: #fbb315;
@@ -37,6 +39,7 @@
         --ink-2: #9c9c9c;
         --border: rgba(255, 255, 255, 0.1);
         --hover: rgba(255, 255, 255, 0.05);
+        --active: rgba(255, 255, 255, 0.1);
         --accent: #338ced;
         --good: #53c556;
         --warning: #fbb315;
@@ -157,25 +160,218 @@ code,
     font-size: 13px;
 }
 
-.shell {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 24px 20px 64px;
-    display: grid;
-    gap: 20px;
-}
-
-.topbar {
+.gnb {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 56px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
 }
 
 .brand {
     font-weight: 700;
     font-size: 16px;
     text-decoration: none;
+}
+
+.gnb-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.gnb-github {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.gnb-github form {
+    display: contents;
+}
+
+.gnb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--good);
+}
+
+.gnb-dot-off {
+    background: var(--ink-2);
+}
+
+.btn-small {
+    padding: 3px 10px;
+    font-size: 13px;
+}
+
+.popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 320px;
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.popover p {
+    margin: 0;
+}
+
+.frame {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: calc(100vh - 56px);
+}
+
+.sidebar {
+    position: sticky;
+    top: 56px;
+    align-self: start;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 14px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+}
+
+.side-head {
+    display: grid;
+    gap: 2px;
+    padding: 0 6px;
+}
+
+.side-head .muted {
+    font-size: 12px;
+}
+
+.side-nav {
+    display: grid;
+    gap: 2px;
+}
+
+.side-item {
+    display: grid;
+    gap: 1px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+.side-item:hover {
+    background: var(--hover);
+}
+
+.side-item[aria-current="page"] {
+    background: var(--active);
+}
+
+.side-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+}
+
+.side-sub {
+    font-size: 12px;
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.side-empty {
+    padding: 0 6px;
+}
+
+.side-add-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    text-align: left;
+    color: var(--ink-2);
+    cursor: pointer;
+    font: inherit;
+}
+
+.side-add-item:hover,
+.side-add-item[aria-expanded="true"] {
+    color: var(--ink);
+}
+
+.side-add-item[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.side-add-item[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--ink-2);
+}
+
+.side-plus {
+    display: inline-flex;
+    justify-content: center;
+    width: 16px;
+    font-weight: 600;
+}
+
+.side-add-panel {
+    margin: 2px 10px 6px;
+}
+
+.side-add {
+    display: grid;
+    gap: 6px;
+}
+
+.side-add select {
+    width: 100%;
+}
+
+.main {
+    min-width: 0;
+    max-width: 960px;
+    width: 100%;
+    padding: 24px 24px 64px;
+    display: grid;
+    align-content: start;
+    gap: 20px;
+}
+
+@media (max-width: 760px) {
+    .frame {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .gnb-github .muted {
+        display: none;
+    }
 }
 
 .muted {

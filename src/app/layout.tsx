@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { GithubStatus } from "@/components/GithubStatus";
+import { Sidebar } from "@/components/Sidebar";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
+import { getAccount } from "@/server/modules/account/account.service";
+import { listRepos } from "@/server/modules/repos/repos.service";
 
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "repo-scribe",
@@ -16,19 +22,24 @@ function readTheme(value: string | undefined): Theme | null {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-    const theme = readTheme((await cookies()).get("theme")?.value);
+    const [cookieStore, account, repos] = await Promise.all([cookies(), getAccount(), listRepos()]);
+    const theme = readTheme(cookieStore.get("theme")?.value);
 
     return (
         <html lang="ko" data-theme={theme ?? undefined}>
             <body>
-                <div className="shell">
-                    <header className="topbar">
-                        <Link href="/" className="brand">
-                            repo-scribe
-                        </Link>
+                <header className="gnb">
+                    <Link href="/" className="brand">
+                        repo-scribe
+                    </Link>
+                    <div className="gnb-right">
+                        <GithubStatus account={account} />
                         <ThemeToggle initial={theme} />
-                    </header>
-                    {children}
+                    </div>
+                </header>
+                <div className="frame">
+                    <Sidebar account={account} repos={repos} />
+                    <main className="main">{children}</main>
                 </div>
             </body>
         </html>

@@ -122,6 +122,13 @@ export function listLogs(repoId: number, limit = 50) {
     return queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? ORDER BY created_at DESC LIMIT ?", [repoId, limit]);
 }
 
+export function listRecentLogs(limit = 20) {
+    return queryRows<LogRow & { display_name: string }>(
+        `SELECT l.*, r.display_name FROM logs l JOIN repos r ON r.id = l.repo_id ORDER BY l.created_at DESC LIMIT ?`,
+        [limit],
+    );
+}
+
 export async function getLog(id: number) {
     const rows = await queryRows<LogRow>("SELECT * FROM logs WHERE id = ?", [id]);
     const log = rows[0];

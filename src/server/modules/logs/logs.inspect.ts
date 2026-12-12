@@ -6,6 +6,7 @@ import {
     listForcePushes,
     type Commit,
     type ForcePush,
+    listInstalledRepos,
 } from "@/server/lib/github";
 
 import type { RemovedCommit } from "./logs.input";
@@ -25,10 +26,45 @@ export type Inspection = {
     forcePushes: ForcePush[];
 };
 
-export type InspectTarget = { id: number; fullName: string; baseSha: string | null; lastLoggedAt: Date | null };
+export type InspectTarget = {
+    id: number;
+    githubRepoId: number;
+    fullName: string;
+    baseSha: string | null;
+    lastLoggedAt: Date | null;
+};
+
+const ACCESS_MESSAGE = {
+    not_installed: "GitHub App의 Repository access에 이 저장소가 없습니다",
+    not_found: "GitHub App이 이 저장소에 접근할 수 없습니다 (권한이 빠졌거나 저장소가 삭제됨)",
+    forbidden: "GitHub App에 이 저장소의 읽기 권한이 없습니다",
+} as const;
+
+export class AccessLostError extends Error {
+    constructor(readonly reason: keyof typeof ACCESS_MESSAGE) {
+        super(ACCESS_MESSAGE[reason]);
+    }
+}
+
+export type RepoRef = { githubRepoId: number; fullName: string };
+
+export async function readHead(token: string, repo: RepoRef) {
+    const installed = await listInstalledRepos(token);
+    if (!installed.some((candidate) => candidate.id === Number(repo.githubRepoId))) {
+        throw new AccessLostError("not_installed");
+    }
+    try {
+        return await getBranchHead(token, repo.fullName);
+    } catch (err) {
+        if (err instanceof GithubError && err.accessDenied) {
+            throw new AccessLostError(err.status === 404 ? "not_found" : "forbidden");
+        }
+        throw err;
+    }
+}
 
 export async function inspect(token: string, target: InspectTarget): Promise<Inspection> {
-    const head = await getBranchHead(token, target.fullName);
+    const head = await readHead(token, target);
     const base = {
         branch: head.branch,
         headSha: head.sha,

@@ -21,6 +21,7 @@ export function Sidebar({ account, repos }: { account: Account | null; repos: Re
                     name: repo.display_name,
                     fullName: repo.full_name,
                     enabled: Boolean(repo.enabled),
+                    accessLost: repo.access_status === "lost",
                 }))}
             />
             <GithubStatus account={account} />

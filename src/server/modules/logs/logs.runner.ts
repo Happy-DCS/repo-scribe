@@ -1,9 +1,9 @@
 import { getCommitDetail, listCommitPulls, type CommitDetail, type PullRequest } from "@/server/lib/github";
 
 import { requireAccount } from "../account/account.service";
-import { setBaseline, type Repo } from "../repos/repos.service";
+import { setAccess, setBaseline, type Repo } from "../repos/repos.service";
 import type { HistoryChange, RemovedCommit } from "./logs.input";
-import { findSurvivingBase, inspect, type Inspection } from "./logs.inspect";
+import { AccessLostError, findSurvivingBase, inspect, type Inspection } from "./logs.inspect";
 import { markRemoved, saveLog } from "./logs.store";
 import { commitList, estimateLog, writeLog, type LogSources } from "./logs.writer";
 
@@ -31,6 +31,7 @@ async function collectPulls(token: string, fullName: string, commits: CommitDeta
 async function gather(repo: Repo, token: string, baseOverride: string | null): Promise<Gathered> {
     const target = {
         id: repo.id,
+        githubRepoId: repo.github_repo_id,
         fullName: repo.full_name,
         baseSha: baseOverride ?? repo.last_logged_sha,
         lastLoggedAt: repo.last_logged_at,
@@ -98,7 +99,16 @@ export type RunResult =
 
 export async function runRepo(repo: Repo, mode: RunMode, baseOverride: string | null = null): Promise<RunResult> {
     const account = await requireAccount();
-    const { inspection, sources, removed, rebase } = await gather(repo, account.token, baseOverride);
+    let gathered: Gathered;
+    try {
+        gathered = await gather(repo, account.token, baseOverride);
+    } catch (err) {
+        if (!(err instanceof AccessLostError)) throw err;
+        await setAccess(repo.id, "lost", err.message);
+        return { status: "skipped", kind: "access_lost" };
+    }
+    if (repo.access_status !== "ok") await setAccess(repo.id, "ok");
+    const { inspection, sources, removed, rebase } = gathered;
 
     if (mode === "record" && !baseOverride) {
         if (rebase) {

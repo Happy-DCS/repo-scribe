@@ -13,8 +13,13 @@ export class GithubError extends Error {
     constructor(
         message: string,
         readonly status: number,
+        readonly rateLimited = false,
     ) {
         super(message);
+    }
+
+    get accessDenied(): boolean {
+        return this.status === 404 || (this.status === 403 && !this.rateLimited);
     }
 }
 
@@ -71,7 +76,16 @@ async function getApi<T>(path: string, token: string): Promise<T> {
         },
         signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw new GithubError(`GitHub API 응답 ${response.status}`, response.status);
+    if (!response.ok) {
+        const rateLimited =
+            (response.status === 403 || response.status === 429) &&
+            response.headers.get("x-ratelimit-remaining") === "0";
+        throw new GithubError(
+            rateLimited ? "GitHub API 사용 한도를 넘었습니다" : `GitHub API 응답 ${response.status}`,
+            response.status,
+            rateLimited,
+        );
+    }
     return response.json() as Promise<T>;
 }
 

@@ -47,7 +47,14 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
             )}
             {run.status === "failed" && <p className="notice error">{run.error}</p>}
 
-            {result?.status === "skipped" && (
+            {result?.status === "skipped" && result.kind === "access_lost" && (
+                <p className="notice error">
+                    GitHub App이 이 저장소에 접근할 수 없어 건너뛰었습니다. 저장소 화면에서 권한을 추가한 뒤 다시 확인해
+                    주세요.
+                </p>
+            )}
+
+            {result?.status === "skipped" && result.kind !== "access_lost" && (
                 <p>
                     새로 쓸 내용이 없습니다 ({result.kind}
                     {result.removed ? `, 사라진 커밋 ${result.removed}개 표시` : ""}).

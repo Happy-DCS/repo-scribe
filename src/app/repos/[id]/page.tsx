@@ -6,7 +6,10 @@ import { listLogs } from "@/server/modules/logs/logs.store";
 import { getRepo } from "@/server/modules/repos/repos.service";
 import { listRuns, type RunRow } from "@/server/modules/runs/runs.service";
 
-import { enqueueRunAction, removeRepoAction, updateRepoAction } from "../../actions";
+import { GithubMark } from "@/components/GithubMark";
+import { env } from "@/server/lib/env";
+
+import { enqueueRunAction, recheckAccessAction, removeRepoAction, updateRepoAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,7 @@ function runSummary(run: RunRow): string {
     if (run.status === "failed") return run.error ?? "실패";
     const result = run.result;
     if (!result) return run.status === "queued" ? "대기 중" : "진행 중";
+    if (result.status === "skipped" && result.kind === "access_lost") return "GitHub 권한 없음으로 건너뜀";
     if (result.status === "skipped") return `새로 쓸 내용 없음 (${result.kind})`;
     if (result.status === "estimated") return `커밋 ${result.commits}개 · 예상 ${formatUsd(result.estimate.totalUsd)}`;
     if (result.status === "previewed") return `${result.title} · ${formatUsd(result.costUsd)}`;
@@ -32,9 +36,36 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
     const update = updateRepoAction.bind(null, repo.id);
     const enqueue = enqueueRunAction.bind(null, repo.id);
     const remove = removeRepoAction.bind(null, repo.id);
+    const recheck = recheckAccessAction.bind(null, repo.id);
+    const installUrl = env.githubInstallUrl;
 
     return (
         <>
+            {repo.access_status === "lost" && (
+                <section className="notice error access-lost">
+                    <div>
+                        <strong>GitHub 권한 없음</strong>
+                        <p className="muted">
+                            {repo.access_error ?? "GitHub App이 이 저장소에 접근할 수 없습니다."} 매일 확인에서 이
+                            저장소는 건너뜁니다. 마지막 확인 {formatKst(repo.access_checked_at)}
+                        </p>
+                    </div>
+                    <div className="row">
+                        {installUrl && (
+                            <a className="btn btn-github" href={installUrl} target="_blank" rel="noreferrer">
+                                <GithubMark />
+                                권한 추가
+                            </a>
+                        )}
+                        <form action={recheck}>
+                            <button className="btn" type="submit">
+                                다시 확인
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            )}
+
             <section className="panel">
                 <div className="panel-head">
                     <div>

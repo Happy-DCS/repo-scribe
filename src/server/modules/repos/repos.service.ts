@@ -10,6 +10,9 @@ export type Repo = {
     display_name: string;
     plan_text: string | null;
     enabled: number;
+    access_status: "ok" | "lost";
+    access_error: string | null;
+    access_checked_at: Date | null;
     last_logged_sha: string | null;
     last_logged_at: Date | null;
     last_checked_at: Date | null;
@@ -66,6 +69,15 @@ export async function removeRepo(id: number) {
 
 export async function setBaseline(id: number, sha: string) {
     await execute("UPDATE repos SET last_logged_sha = ?, last_logged_at = ? WHERE id = ?", [sha, new Date(), id]);
+}
+
+export async function setAccess(id: number, status: "ok" | "lost", error: string | null = null) {
+    await execute("UPDATE repos SET access_status = ?, access_error = ?, access_checked_at = ? WHERE id = ?", [
+        status,
+        error?.slice(0, 200) ?? null,
+        new Date(),
+        id,
+    ]);
 }
 
 export async function markChecked(id: number) {

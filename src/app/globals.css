@@ -920,3 +920,16 @@ tr:last-child td {
 .empty-connections {
     margin: 0;
 }
+
+.access-lost {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.access-lost p {
+    margin: 4px 0 0;
+    font-size: 13px;
+}

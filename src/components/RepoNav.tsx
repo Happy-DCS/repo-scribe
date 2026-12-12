@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type RepoNavItem = { id: number; name: string; fullName: string; enabled: boolean };
+export type RepoNavItem = { id: number; name: string; fullName: string; enabled: boolean; accessLost: boolean };
 
 export function RepoNav({ repos, canAdd }: { repos: RepoNavItem[]; canAdd: boolean }) {
     const pathname = usePathname();
@@ -24,7 +24,11 @@ export function RepoNav({ repos, canAdd }: { repos: RepoNavItem[]; canAdd: boole
                     <Link key={repo.id} href={href} className="side-item" aria-current={active ? "page" : undefined}>
                         <span className="side-name">
                             {repo.name}
-                            {!repo.enabled && <span className="badge">꺼짐</span>}
+                            {repo.accessLost ? (
+                                <span className="badge badge-bad">권한 없음</span>
+                            ) : (
+                                !repo.enabled && <span className="badge">꺼짐</span>
+                            )}
                         </span>
                         <span className="side-sub mono">{repo.fullName}</span>
                     </Link>

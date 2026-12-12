@@ -3,10 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { disconnectAccount, pollDeviceLogin, startDeviceLogin } from "@/server/modules/account/account.service";
+import {
+    disconnectAccount,
+    pollDeviceLogin,
+    requireAccount,
+    startDeviceLogin,
+} from "@/server/modules/account/account.service";
 import type { RunMode } from "@/server/modules/logs/logs.runner";
 import { deleteLog } from "@/server/modules/logs/logs.store";
-import { addRepo, listAddableRepos, removeRepo, updateRepo } from "@/server/modules/repos/repos.service";
+import { AccessLostError, readHead } from "@/server/modules/logs/logs.inspect";
+import {
+    addRepo,
+    getRepo,
+    listAddableRepos,
+    removeRepo,
+    setAccess,
+    updateRepo,
+} from "@/server/modules/repos/repos.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
 import {
     addConnection,
@@ -172,4 +185,18 @@ export async function saveSettingsAction(formData: FormData) {
     await saveConnections(inputs);
     revalidatePath("/settings");
     redirect("/settings?saved=1");
+}
+
+export async function recheckAccessAction(id: number) {
+    const repo = await getRepo(id);
+    if (!repo) return;
+    try {
+        const account = await requireAccount();
+        await readHead(account.token, { githubRepoId: repo.github_repo_id, fullName: repo.full_name });
+        await setAccess(id, "ok");
+    } catch (err) {
+        if (!(err instanceof AccessLostError)) throw err;
+        await setAccess(id, "lost", err.message);
+    }
+    revalidatePath("/", "layout");
 }

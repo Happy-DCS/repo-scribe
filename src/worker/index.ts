@@ -11,7 +11,7 @@ let stopping = false;
 
 async function scheduleAll(missedBefore: Date | null) {
     for (const repo of await listRepos()) {
-        if (!repo.enabled) continue;
+        if (!repo.enabled || repo.access_status === "lost") continue;
         if (missedBefore && repo.last_checked_at && repo.last_checked_at >= missedBefore) continue;
         await enqueueRun(repo.id, "record", "schedule");
     }

@@ -11,6 +11,7 @@ export function Sidebar({ account, repos }: { account: Account | null; repos: Re
         <aside className="sidebar" id="sidebar">
             <SideHead
                 canAdd={Boolean(account)}
+                installUrl={env.githubInstallUrl}
                 scheduleText={env.logSchedule ? `매일 ${env.logTime} 확인` : "자동 확인 꺼짐"}
             />
             <RepoNav

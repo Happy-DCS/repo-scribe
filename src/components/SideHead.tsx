@@ -26,15 +26,19 @@ function PlusIcon() {
     );
 }
 
-export function SideHead({ scheduleText, canAdd }: { scheduleText: string; canAdd: boolean }) {
+export function SideHead({
+    scheduleText,
+    canAdd,
+    installUrl,
+}: {
+    scheduleText: string;
+    canAdd: boolean;
+    installUrl: string | null;
+}) {
     const [state, setState] = useState<State>({ step: "closed" });
     const open = state.step !== "closed";
 
-    const toggle = async () => {
-        if (open) {
-            setState({ step: "closed" });
-            return;
-        }
+    const load = async () => {
         setState({ step: "loading" });
         try {
             setState({ step: "ready", repos: await listAddableAction() });
@@ -42,6 +46,29 @@ export function SideHead({ scheduleText, canAdd }: { scheduleText: string; canAd
             setState({ step: "error", message: err instanceof Error ? err.message : "목록을 불러오지 못했습니다" });
         }
     };
+
+    const toggle = () => {
+        if (open) setState({ step: "closed" });
+        else void load();
+    };
+
+    const reloadOnReturn = () => {
+        window.addEventListener("focus", () => void load(), { once: true });
+    };
+
+    const grantButton = installUrl && (
+        <a
+            className="icon-btn"
+            href={installUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="GitHub에서 저장소 권한 추가"
+            title="GitHub에서 저장소 권한 추가 (새 탭, 돌아오면 목록 새로고침)"
+            onClick={reloadOnReturn}
+        >
+            <PlusIcon />
+        </a>
+    );
 
     return (
         <div className="side-head">
@@ -69,17 +96,25 @@ export function SideHead({ scheduleText, canAdd }: { scheduleText: string; canAd
                     {state.step === "error" && <p className="notice error">{state.message}</p>}
                     {state.step === "ready" &&
                         (state.repos.length === 0 ? (
-                            <p className="muted">추가할 저장소가 없습니다. GitHub App을 설치한 저장소만 보입니다.</p>
+                            <div className="side-add-row">
+                                <p className="muted">
+                                    추가할 저장소가 없습니다. 오른쪽 +로 GitHub App에 저장소 권한을 추가하세요.
+                                </p>
+                                {grantButton}
+                            </div>
                         ) : (
                             <form action={addRepoAction} className="side-add">
-                                <select name="githubRepoId" required aria-label="추가할 저장소">
-                                    {state.repos.map((repo) => (
-                                        <option key={repo.id} value={repo.id}>
-                                            {repo.fullName}
-                                            {repo.private ? " (비공개)" : ""}
-                                        </option>
-                                    ))}
-                                </select>
+                                <div className="side-add-row">
+                                    <select name="githubRepoId" required aria-label="추가할 저장소">
+                                        {state.repos.map((repo) => (
+                                            <option key={repo.id} value={repo.id}>
+                                                {repo.label}
+                                                {repo.private ? " (비공개)" : ""}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {grantButton}
+                                </div>
                                 <button className="btn btn-primary" type="submit">
                                     추적 시작
                                 </button>

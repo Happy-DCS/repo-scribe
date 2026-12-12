@@ -16,6 +16,10 @@ export const env = {
         if (!/^[0-9a-f]{64}$/i.test(key)) throw new Error("TOKEN_ENCRYPTION_KEY는 64자리 hex여야 합니다");
         return key;
     },
+    get githubInstallUrl(): string | null {
+        const slug = process.env.GITHUB_APP_SLUG?.trim();
+        return slug ? `https://github.com/apps/${slug}/installations/new` : null;
+    },
     modelLog: process.env.MODEL_LOG?.trim() || "claude-sonnet-5-5",
     modelNotes: process.env.MODEL_NOTES?.trim() || "claude-haiku-5-5",
     logTime: process.env.LOG_TIME?.trim() || "23:30",

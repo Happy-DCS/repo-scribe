@@ -40,7 +40,13 @@ export async function disconnect() {
 
 export async function listAddableAction() {
     const repos = await listAddableRepos();
-    return repos.map(({ id, fullName, private: isPrivate }) => ({ id, fullName, private: isPrivate }));
+    const nameCount = new Map<string, number>();
+    for (const repo of repos) nameCount.set(repo.name, (nameCount.get(repo.name) ?? 0) + 1);
+    return repos.map(({ id, name, fullName, private: isPrivate }) => ({
+        id,
+        label: (nameCount.get(name) ?? 0) > 1 ? fullName : name,
+        private: isPrivate,
+    }));
 }
 
 export async function addRepoAction(formData: FormData) {

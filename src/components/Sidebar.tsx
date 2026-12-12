@@ -2,6 +2,7 @@ import { env } from "@/server/lib/env";
 import type { Account } from "@/server/modules/account/account.service";
 import type { Repo } from "@/server/modules/repos/repos.service";
 
+import { GithubStatus } from "./GithubStatus";
 import { RepoNav } from "./RepoNav";
 
 export function Sidebar({ account, repos }: { account: Account | null; repos: Repo[] }) {
@@ -20,6 +21,7 @@ export function Sidebar({ account, repos }: { account: Account | null; repos: Re
                     enabled: Boolean(repo.enabled),
                 }))}
             />
+            <GithubStatus account={account} />
         </aside>
     );
 }

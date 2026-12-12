@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
-import { GithubStatus } from "@/components/GithubStatus";
 import { NavToggle } from "@/components/NavToggle";
 import { Sidebar } from "@/components/Sidebar";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
@@ -37,7 +36,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                         </Link>
                     </div>
                     <div className="gnb-right">
-                        <GithubStatus account={account} />
                         <ThemeToggle initial={theme} />
                     </div>
                 </header>

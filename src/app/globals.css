@@ -7,6 +7,9 @@
     --border: rgba(11, 11, 11, 0.1);
     --hover: rgba(11, 11, 11, 0.04);
     --active: rgba(11, 11, 11, 0.08);
+    --gh-bg: #1f2328;
+    --gh-bg-hover: #32383f;
+    --gh-ink: #ffffff;
     --accent: #257de0;
     --good: #006c10;
     --critical: #dc3c3d;
@@ -25,6 +28,9 @@
     --border: rgba(255, 255, 255, 0.1);
     --hover: rgba(255, 255, 255, 0.05);
     --active: rgba(255, 255, 255, 0.1);
+    --gh-bg: #f0f6fc;
+    --gh-bg-hover: #d1d9e0;
+    --gh-ink: #1f2328;
     --accent: #338ced;
     --good: #53c556;
     --warning: #fbb315;
@@ -40,6 +46,9 @@
         --border: rgba(255, 255, 255, 0.1);
         --hover: rgba(255, 255, 255, 0.05);
         --active: rgba(255, 255, 255, 0.1);
+        --gh-bg: #f0f6fc;
+        --gh-bg-hover: #d1d9e0;
+        --gh-ink: #1f2328;
         --accent: #338ced;
         --good: #53c556;
         --warning: #fbb315;
@@ -209,27 +218,44 @@ code,
     gap: 12px;
 }
 
-.gnb-github {
+.gh-status {
     position: relative;
-    display: flex;
-    align-items: center;
+    margin-top: auto;
+    display: grid;
     gap: 8px;
+    padding: 12px 6px 0;
+    border-top: 1px solid var(--border);
     font-size: 13px;
 }
 
-.gnb-github form {
-    display: contents;
+.gh-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
 
-.gnb-dot {
+.gh-line strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gh-dot {
+    flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--good);
 }
 
-.gnb-dot-off {
+.gh-dot-off {
     background: var(--ink-2);
+}
+
+.gh-status .btn {
+    justify-content: center;
+    width: 100%;
 }
 
 .btn-small {
@@ -239,12 +265,13 @@ code,
 
 .popover {
     position: absolute;
-    top: calc(100% + 10px);
+    bottom: calc(100% + 8px);
+    left: 0;
     right: 0;
-    width: 320px;
+    z-index: 5;
     display: grid;
     gap: 10px;
-    padding: 16px;
+    padding: 14px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -253,6 +280,12 @@ code,
 
 .popover p {
     margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.popover .code-box {
+    font-size: 22px;
+    letter-spacing: 3px;
 }
 
 .frame {
@@ -416,10 +449,6 @@ code,
         z-index: 15;
         background: rgba(0, 0, 0, 0.35);
     }
-
-    .gnb-github .muted {
-        display: none;
-    }
 }
 
 .muted {
@@ -480,6 +509,18 @@ code,
 .btn-primary:hover {
     background: var(--accent);
     filter: brightness(1.08);
+}
+
+.btn-github {
+    background: var(--gh-bg);
+    border-color: var(--gh-bg);
+    color: var(--gh-ink);
+    font-weight: 600;
+}
+
+.btn-github:hover {
+    background: var(--gh-bg-hover);
+    border-color: var(--gh-bg-hover);
 }
 
 .btn-danger {

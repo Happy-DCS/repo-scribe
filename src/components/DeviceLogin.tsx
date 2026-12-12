@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { pollLogin, startLogin } from "@/app/actions";
 
+import { GithubMark } from "./GithubMark";
+
 type Login = Awaited<ReturnType<typeof startLogin>>;
 
 const FAILURE_TEXT: Record<string, string> = {
@@ -55,26 +57,33 @@ export function DeviceLogin() {
     };
 
     return (
-        <div className="gnb-github">
-            <span className="gnb-dot gnb-dot-off" aria-hidden="true" />
-            <span className="muted">GitHub 미연결</span>
+        <div className="gh-status">
+            <div className="gh-line">
+                <span className="gh-dot gh-dot-off" aria-hidden="true" />
+                <span className="muted">GitHub 미연결</span>
+            </div>
             <button className="btn btn-small btn-primary" onClick={begin} disabled={starting || Boolean(login)}>
-                {starting ? "준비 중…" : "로그인"}
+                {starting ? "준비 중…" : "GitHub로 로그인"}
             </button>
             {(login || error) && (
                 <div className="popover" role="dialog" aria-label="GitHub 로그인">
                     {login ? (
                         <>
-                            <p>
-                                <a href={login.verificationUri} target="_blank" rel="noreferrer">
-                                    {login.verificationUri}
-                                </a>
-                                에 아래 코드를 입력하세요.
-                            </p>
                             <div className="code-box">{login.userCode}</div>
+                            <a
+                                className="btn btn-github"
+                                href={login.verificationUri}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => navigator.clipboard?.writeText(login.userCode).catch(() => {})}
+                            >
+                                <GithubMark />
+                                GitHub 열기
+                            </a>
                             <p className="muted">
-                                {new Date(login.expiresAt).toLocaleTimeString("ko-KR")}까지 유효 · 입력하면 자동으로
-                                연결됩니다.
+                                {new Date(login.expiresAt).toLocaleTimeString("ko-KR")}까지 유효
+                                <br />
+                                입력하면 자동으로 연결됩니다.
                             </p>
                             <button className="btn btn-small" onClick={() => setLogin(null)}>
                                 취소

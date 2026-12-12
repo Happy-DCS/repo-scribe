@@ -670,3 +670,137 @@ tr:last-child td {
 .error {
     border-left-color: var(--critical);
 }
+
+.settings-form {
+    display: grid;
+    gap: 16px;
+}
+
+.settings-group {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.settings-group legend {
+    padding: 0 6px;
+    font-weight: 600;
+}
+
+.choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.choice input {
+    margin-top: 4px;
+}
+
+.choice > span {
+    display: grid;
+    gap: 2px;
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.field .muted {
+    font-size: 12px;
+}
+
+.settings-help {
+    margin: 0;
+    font-size: 13px;
+}
+
+.provider-list {
+    display: grid;
+    gap: 8px;
+}
+
+.provider-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    transition:
+        box-shadow 0.15s ease,
+        background-color 0.15s ease;
+}
+
+.provider-row:has(input[type="checkbox"]:checked) {
+    background: var(--hover);
+}
+
+.provider-row[data-dragging] {
+    position: relative;
+    z-index: 1;
+    border-color: var(--accent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.provider-row .choice {
+    flex: 1;
+}
+
+.drag-handle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 28px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: grab;
+    touch-action: none;
+}
+
+.drag-handle:hover,
+.drag-handle:focus-visible {
+    background: var(--active);
+    color: var(--ink);
+}
+
+.provider-row[data-dragging] .drag-handle {
+    cursor: grabbing;
+}
+
+.rank {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-top: 3px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.provider-row:has(input[type="checkbox"]:not(:checked)) .rank {
+    background: var(--border);
+    color: var(--ink-2);
+}
+
+.settings-form:has(#claude-enabled:not(:checked)) .settings-claude,
+.settings-form:has(#openai-enabled:not(:checked)) .settings-openai,
+.settings-form:has(#local-enabled:not(:checked)) .settings-local {
+    display: none;
+}

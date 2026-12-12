@@ -91,3 +91,25 @@ CREATE TABLE IF NOT EXISTS llm_usage (
     PRIMARY KEY (id),
     KEY idx_llm_usage_created (created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    id TINYINT UNSIGNED NOT NULL,
+    claude_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    claude_priority TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    anthropic_api_key_encrypted VARCHAR(1024) NULL,
+    claude_model_log VARCHAR(60) NOT NULL DEFAULT 'claude-sonnet-5-5',
+    claude_model_notes VARCHAR(60) NOT NULL DEFAULT 'claude-haiku-5-5',
+    openai_enabled TINYINT(1) NOT NULL DEFAULT 0,
+    openai_priority TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    openai_api_key_encrypted VARCHAR(1024) NULL,
+    openai_model_log VARCHAR(100) NULL,
+    openai_model_notes VARCHAR(100) NULL,
+    local_enabled TINYINT(1) NOT NULL DEFAULT 0,
+    local_priority TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    local_base_url VARCHAR(300) NULL,
+    local_api_key_encrypted VARCHAR(1024) NULL,
+    local_model_log VARCHAR(100) NULL,
+    local_model_notes VARCHAR(100) NULL,
+    updated_at DATETIME(3) NOT NULL,
+    PRIMARY KEY (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

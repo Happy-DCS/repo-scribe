@@ -5,9 +5,25 @@ import { useState, useTransition } from "react";
 import {
     createIntegrationAction,
     deleteIntegrationAction,
+    pingIntegrationAction,
     reissueTokenAction,
+    retryDeliveryAction,
     updateIntegrationAction,
 } from "@/app/actions";
+
+export type DeliveryItem = {
+    id: number;
+    event: string;
+    status: "pending" | "delivered" | "failed";
+    attempts: number;
+    nextAttemptAt: string | null;
+    lastStatusCode: number | null;
+    lastError: string | null;
+    createdAt: string;
+};
+
+const DELIVERY_LABEL = { pending: "대기", delivered: "전달됨", failed: "실패" } as const;
+const DELIVERY_CLASS = { pending: "badge-warn", delivered: "badge-good", failed: "badge-bad" } as const;
 
 export type IntegrationItem = {
     id: number;
@@ -17,6 +33,9 @@ export type IntegrationItem = {
     enabled: boolean;
     lastUsedAt: string | null;
     tokenIssuedAt: string;
+    webhookUrl: string | null;
+    events: string[];
+    deliveries: DeliveryItem[];
 };
 
 export type ScopeOption = { value: string; label: string };
@@ -92,7 +111,66 @@ function TokenReveal({ name, token, onClose }: { name: string; token: string; on
     );
 }
 
-export function Integrations({ items, scopes }: { items: IntegrationItem[]; scopes: ScopeOption[] }) {
+function Deliveries({
+    items,
+    onRetry,
+    pending,
+}: {
+    items: DeliveryItem[];
+    onRetry: (id: number) => void;
+    pending: boolean;
+}) {
+    if (items.length === 0) return <p className="muted">아직 전달한 이벤트가 없습니다.</p>;
+    return (
+        <table className="deliveries">
+            <tbody>
+                {items.map((delivery) => (
+                    <tr key={delivery.id}>
+                        <td className="muted">{formatTime(delivery.createdAt)}</td>
+                        <td>
+                            <code>{delivery.event}</code>
+                        </td>
+                        <td>
+                            <span className={`badge ${DELIVERY_CLASS[delivery.status]}`}>
+                                {DELIVERY_LABEL[delivery.status]}
+                            </span>
+                        </td>
+                        <td className="muted">
+                            {delivery.status === "pending" &&
+                                delivery.attempts > 0 &&
+                                `${delivery.attempts}회 실패 · 다음 ${formatTime(delivery.nextAttemptAt)}`}
+                            {delivery.status !== "delivered" && delivery.lastError && <div>{delivery.lastError}</div>}
+                            {delivery.status === "delivered" && `${delivery.attempts}번째에 전달`}
+                        </td>
+                        <td>
+                            {delivery.status === "failed" && (
+                                <button
+                                    type="button"
+                                    className="btn btn-small"
+                                    onClick={() => onRetry(delivery.id)}
+                                    disabled={pending}
+                                >
+                                    다시 보내기
+                                </button>
+                            )}
+                        </td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+
+export function Integrations({
+    items,
+    scopes,
+    events,
+}: {
+    items: IntegrationItem[];
+    scopes: ScopeOption[];
+    events: ScopeOption[];
+}) {
+    const [notice, setNotice] = useState<{ id: number; text: string; ok: boolean } | null>(null);
     const [creating, setCreating] = useState(false);
     const [revealed, setRevealed] = useState<{ name: string; token: string } | null>(null);
     const [pending, startTransition] = useTransition();
@@ -109,6 +187,24 @@ export function Integrations({ items, scopes }: { items: IntegrationItem[]; scop
         if (!window.confirm(`'${item.name}' 토큰을 재발급할까요? 지금 토큰은 바로 쓸 수 없게 됩니다.`)) return;
         startTransition(async () => setRevealed({ name: item.name, token: await reissueTokenAction(item.id) }));
     };
+
+    const save = (item: IntegrationItem, formData: FormData) =>
+        startTransition(async () => {
+            const result = await updateIntegrationAction(item.id, formData);
+            setNotice({ id: item.id, text: result.error ?? "저장했습니다.", ok: !result.error });
+        });
+
+    const ping = (item: IntegrationItem) =>
+        startTransition(async () => {
+            const result = await pingIntegrationAction(item.id);
+            setNotice({
+                id: item.id,
+                ok: result.ok,
+                text: result.ok ? `테스트 전송 성공 (응답 ${result.statusCode})` : `테스트 전송 실패: ${result.error}`,
+            });
+        });
+
+    const retry = (id: number) => startTransition(() => retryDeliveryAction(id));
 
     const remove = (item: IntegrationItem) => {
         if (!window.confirm(`'${item.name}' 연동을 삭제할까요? 이 토큰으로는 더 이상 접근할 수 없습니다.`)) return;
@@ -192,13 +288,10 @@ export function Integrations({ items, scopes }: { items: IntegrationItem[]; scop
                                 </button>
                             </div>
                             <details className="connection-detail">
-                                <summary>설정 · 권한 {item.scopes.length}개</summary>
-                                <form
-                                    action={(formData) =>
-                                        startTransition(() => updateIntegrationAction(item.id, formData))
-                                    }
-                                    className="connection-fields"
-                                >
+                                <summary>
+                                    설정 · 권한 {item.scopes.length}개{item.webhookUrl ? " · push 사용" : ""}
+                                </summary>
+                                <form action={(formData) => save(item, formData)} className="connection-fields">
                                     <label className="field">
                                         이름
                                         <input type="text" name="name" defaultValue={item.name} maxLength={60} />
@@ -208,10 +301,53 @@ export function Integrations({ items, scopes }: { items: IntegrationItem[]; scop
                                         사용 (끄면 이 토큰으로 접근할 수 없음)
                                     </label>
                                     <ScopeChecks scopes={scopes} selected={item.scopes} />
+                                    <label className="field">
+                                        받을 주소 (push)
+                                        <input
+                                            type="url"
+                                            name="webhookUrl"
+                                            defaultValue={item.webhookUrl ?? ""}
+                                            placeholder="http://localhost:3001/scribe/events"
+                                        />
+                                    </label>
+                                    <fieldset className="scope-checks">
+                                        <legend>받을 이벤트</legend>
+                                        {events.map((event) => (
+                                            <label key={event.value} className="row">
+                                                <input
+                                                    type="checkbox"
+                                                    name="events"
+                                                    value={event.value}
+                                                    defaultChecked={item.events.includes(event.value)}
+                                                />
+                                                {event.label} <code className="muted">{event.value}</code>
+                                            </label>
+                                        ))}
+                                    </fieldset>
+                                    {notice?.id === item.id && (
+                                        <p className={`notice ${notice.ok ? "" : "error"}`}>{notice.text}</p>
+                                    )}
                                     <div className="row">
                                         <button className="btn btn-primary" type="submit" disabled={pending}>
                                             저장
                                         </button>
+                                        <button
+                                            className="btn"
+                                            type="button"
+                                            onClick={() => ping(item)}
+                                            disabled={pending || !item.webhookUrl}
+                                            title={
+                                                item.webhookUrl
+                                                    ? "ping 이벤트를 바로 보냅니다"
+                                                    : "받을 주소를 저장한 뒤 쓸 수 있습니다"
+                                            }
+                                        >
+                                            테스트 전송
+                                        </button>
+                                    </div>
+                                    <div className="field">
+                                        최근 전달
+                                        <Deliveries items={item.deliveries} onRetry={retry} pending={pending} />
                                     </div>
                                 </form>
                             </details>

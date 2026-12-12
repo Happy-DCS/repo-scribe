@@ -49,7 +49,7 @@ Repository access를 바꾸면 사이드바의 새로고침 버튼으로 반영�
 - force push로 사라진 커밋 표시와 남은 커밋부터 이어 쓰기
 - 모델 연결: Claude, OpenAI, 로컬 모델(OpenAI 호환 서버), 우선순위와 실패 시 다음 연결
 - GitHub App 권한 변경 감지와 새로고침
-- 연동 토큰 발급과 읽기 API
+- 연동 토큰 발급, 읽기 API, 로그 기록 push(서명·재시도)
 - 라이트·다크 테마, 좁은 화면에서 서랍형 사이드바
 
 | 실행 종류 | 비용                                               | 저장                      |
@@ -72,7 +72,26 @@ Repository access를 바꾸면 사이드바의 새로고침 버튼으로 반영�
 | `GET /api/v1/repos/{id}/logs?since=&limit=` | `logs:read`  | `since` 이후 로그, 오래된 순, 최대 100개 |
 | `GET /api/v1/logs/{id}`                     | `logs:read`  | 로그 본문과 커밋                         |
 
-아직 없는 것: 로그 작성 알림(push), Discord 봇 연동, 계획서·제안 관리.
+### push
+
+연동 설정에 받을 주소와 이벤트를 넣으면, 로그가 기록될 때 그 주소로 `POST` 한다. 받을 쪽 토큰에 `logs:read` 권한이 있어야 한다.
+
+| 헤더                 | 내용                                                    |
+| -------------------- | ------------------------------------------------------- |
+| `X-Scribe-Event`     | 이벤트 이름. 지금은 `log.created`, 테스트 전송은 `ping` |
+| `X-Scribe-Delivery`  | 전달 ID. 같은 ID가 다시 오면 중복이다                   |
+| `X-Scribe-Timestamp` | 보낸 시각(초)                                           |
+| `X-Scribe-Signature` | `sha256=` + 토큰으로 만든 HMAC(`시각.본문`)             |
+
+본문은 `{ event, deliveryId, createdAt, data }`이고, `log.created`의 `data`에는 저장소와 로그(커밋 포함)가 들어 있다. 2xx가 아니면 1분·5분·30분·2시간·6시간·12시간·24시간 뒤에 다시 보내고, 그래도 실패하면 멈춘다. 최근 전달 결과와 다시 보내기는 연동 설정에서 볼 수 있다.
+
+받는 쪽 예제는 `examples/receiver.mjs`에 있다.
+
+```sh
+SCRIBE_TOKEN=rsk_… node examples/receiver.mjs
+```
+
+아직 없는 것: Discord 봇 연동, 계획서·제안 관리.
 
 ## 구조
 
@@ -84,6 +103,7 @@ src/
   server/modules/     계정, 저장소, 로그 엔진, 모델 연결, 설정, 연동, API 인증, 매일 확인, 실행 큐
   worker/             큐 처리와 매일 확인
 prompts/dev-log/      로그 작성 프롬프트
+examples/             push를 받는 쪽 예제
 db/                   스키마와 변경 기록
 ```
 

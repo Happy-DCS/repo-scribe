@@ -1,3 +1,4 @@
+import { processDueDeliveries } from "@/server/modules/deliveries/deliveries.service";
 import { runRepo } from "@/server/modules/logs/logs.runner";
 import { getRepo, listRepos, markChecked } from "@/server/modules/repos/repos.service";
 import {
@@ -68,10 +69,15 @@ async function processRun() {
 
 async function loop() {
     while (!stopping) {
-        const worked = await processRun().catch((err: Error) => {
+        const ran = await processRun().catch((err: Error) => {
             console.error("작업 처리 오류:", err.message);
             return false;
         });
+        const sent = await processDueDeliveries().catch((err: Error) => {
+            console.error("전달 처리 오류:", err.message);
+            return 0;
+        });
+        const worked = ran || sent > 0;
         if (!worked) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
 }

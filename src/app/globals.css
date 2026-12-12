@@ -1024,3 +1024,9 @@ input[type="time"] {
     border-radius: 6px;
     background: var(--page);
 }
+
+.deliveries td {
+    padding: 6px 4px;
+    font-size: 13px;
+    vertical-align: middle;
+}

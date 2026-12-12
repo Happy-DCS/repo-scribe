@@ -1,6 +1,13 @@
 import { AddConnectionButton, ConnectionList } from "@/components/ConnectionList";
 import { Integrations } from "@/components/Integrations";
-import { listIntegrations, SCOPE_LABEL, SCOPES } from "@/server/modules/integrations/integrations.service";
+import { listRecentDeliveries } from "@/server/modules/deliveries/deliveries.service";
+import {
+    EVENT_LABEL,
+    EVENTS,
+    listIntegrations,
+    SCOPE_LABEL,
+    SCOPES,
+} from "@/server/modules/integrations/integrations.service";
 import { CLAUDE_MODELS, listConnections } from "@/server/modules/settings/settings.service";
 
 import { getSchedule } from "@/server/modules/schedule/schedule.service";
@@ -16,6 +23,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         listIntegrations(),
         getSchedule(),
     ]);
+    const deliveries = new Map(
+        await Promise.all(
+            integrations.map(
+                async (integration) => [integration.id, await listRecentDeliveries(integration.id)] as const,
+            ),
+        ),
+    );
     const saved = params.saved === "1";
     const scheduleSaved = params.saved === "schedule";
     const error = typeof params.error === "string" ? params.error : null;
@@ -84,6 +98,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
             <Integrations
                 scopes={SCOPES.map((scope) => ({ value: scope, label: SCOPE_LABEL[scope] }))}
+                events={EVENTS.map((event) => ({ value: event, label: EVENT_LABEL[event] }))}
                 items={integrations.map((integration) => ({
                     id: integration.id,
                     name: integration.name,
@@ -92,6 +107,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                     enabled: integration.enabled,
                     lastUsedAt: integration.lastUsedAt?.toISOString() ?? null,
                     tokenIssuedAt: integration.tokenIssuedAt.toISOString(),
+                    webhookUrl: integration.webhookUrl,
+                    events: integration.events,
+                    deliveries: (deliveries.get(integration.id) ?? []).map((delivery) => ({
+                        id: delivery.id,
+                        event: delivery.event,
+                        status: delivery.status,
+                        attempts: delivery.attempts,
+                        nextAttemptAt: delivery.nextAttemptAt?.toISOString() ?? null,
+                        lastStatusCode: delivery.lastStatusCode,
+                        lastError: delivery.lastError,
+                        createdAt: delivery.createdAt.toISOString(),
+                    })),
                 }))}
             />
         </section>

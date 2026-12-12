@@ -23,6 +23,14 @@ export const SCOPE_LABEL: Record<Scope, string> = {
     "proposals:write": "제안 등록",
 };
 
+export const EVENTS = ["log.created"] as const;
+
+export type EventName = (typeof EVENTS)[number];
+
+export const EVENT_LABEL: Record<EventName, string> = { "log.created": "로그 기록" };
+
+export const EVENT_SCOPE: Record<EventName, Scope> = { "log.created": "logs:read" };
+
 const TOKEN_PREFIX = "rsk_";
 const TOKEN_BYTES = 32;
 
@@ -33,6 +41,8 @@ type IntegrationRow = {
     token_encrypted: string;
     token_hint: string;
     scopes: Scope[];
+    webhook_url: string | null;
+    events: EventName[] | null;
     enabled: number;
     last_used_at: Date | null;
     token_issued_at: Date;
@@ -44,6 +54,8 @@ export type IntegrationView = {
     name: string;
     tokenHint: string;
     scopes: Scope[];
+    webhookUrl: string | null;
+    events: EventName[];
     enabled: boolean;
     lastUsedAt: Date | null;
     tokenIssuedAt: Date;
@@ -73,6 +85,8 @@ export async function listIntegrations(): Promise<IntegrationView[]> {
         name: row.name,
         tokenHint: row.token_hint,
         scopes: row.scopes,
+        webhookUrl: row.webhook_url,
+        events: row.events ?? [],
         enabled: Boolean(row.enabled),
         lastUsedAt: row.last_used_at,
         tokenIssuedAt: row.token_issued_at,
@@ -91,14 +105,48 @@ export async function createIntegration(name: string, scopes: string[]): Promise
     return { id: result.insertId, token: issued.token };
 }
 
-export async function updateIntegration(id: number, changes: { name: string; scopes: string[]; enabled: boolean }) {
-    await execute("UPDATE integrations SET name = ?, scopes = ?, enabled = ?, updated_at = ? WHERE id = ?", [
-        changes.name,
-        JSON.stringify(cleanScopes(changes.scopes)),
-        changes.enabled ? 1 : 0,
-        new Date(),
-        id,
-    ]);
+function cleanEvents(events: string[]): EventName[] {
+    return EVENTS.filter((event) => events.includes(event));
+}
+
+export async function updateIntegration(
+    id: number,
+    changes: { name: string; scopes: string[]; enabled: boolean; webhookUrl: string | null; events: string[] },
+) {
+    await execute(
+        "UPDATE integrations SET name = ?, scopes = ?, enabled = ?, webhook_url = ?, events = ?, updated_at = ? WHERE id = ?",
+        [
+            changes.name,
+            JSON.stringify(cleanScopes(changes.scopes)),
+            changes.enabled ? 1 : 0,
+            changes.webhookUrl,
+            JSON.stringify(cleanEvents(changes.events)),
+            new Date(),
+            id,
+        ],
+    );
+}
+
+export type Subscriber = { id: number; name: string; webhookUrl: string };
+
+export async function listSubscribers(event: EventName): Promise<Subscriber[]> {
+    const rows = await queryRows<IntegrationRow>(
+        "SELECT * FROM integrations WHERE enabled = 1 AND webhook_url IS NOT NULL",
+    );
+    return rows
+        .filter((row) => (row.events ?? []).includes(event) && row.scopes.includes(EVENT_SCOPE[event]))
+        .map((row) => ({ id: row.id, name: row.name, webhookUrl: row.webhook_url! }));
+}
+
+export async function getWebhookTarget(id: number) {
+    const rows = await queryRows<IntegrationRow>("SELECT * FROM integrations WHERE id = ?", [id]);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+        enabled: Boolean(row.enabled),
+        webhookUrl: row.webhook_url,
+        secret: decrypt(row.token_encrypted),
+    };
 }
 
 export async function reissueToken(id: number): Promise<string> {

@@ -1,10 +1,12 @@
 import { getCommitDetail, listCommitPulls, type CommitDetail, type PullRequest } from "@/server/lib/github";
 
 import { requireAccount } from "../account/account.service";
-import { setAccess, setBaseline, type Repo } from "../repos/repos.service";
+import { commitView, logView, repoView } from "../api/api.views";
+import { enqueueEvent } from "../deliveries/deliveries.service";
+import { getRepo, setAccess, setBaseline, type Repo } from "../repos/repos.service";
 import type { HistoryChange, RemovedCommit } from "./logs.input";
 import { AccessLostError, findSurvivingBase, inspect, type Inspection } from "./logs.inspect";
-import { markRemoved, saveLog } from "./logs.store";
+import { getLog, markRemoved, saveLog } from "./logs.store";
 import { commitList, estimateLog, writeLog, type LogSources } from "./logs.writer";
 
 const COMMIT_LIMIT = 50;
@@ -80,6 +82,20 @@ async function gather(repo: Repo, token: string, baseOverride: string | null): P
             history,
         },
     };
+}
+
+async function announceLog(repo: Repo, logId: number) {
+    try {
+        const found = await getLog(logId);
+        const fresh = await getRepo(repo.id);
+        if (!found || !fresh) return;
+        await enqueueEvent("log.created", {
+            repo: repoView(fresh),
+            log: { ...logView(found.log), commits: found.commits.map(commitView) },
+        });
+    } catch (err) {
+        console.error("log.created 전달 예약 실패:", err instanceof Error ? err.message : err);
+    }
 }
 
 export type RunResult =
@@ -158,5 +174,6 @@ export async function runRepo(repo: Repo, mode: RunMode, baseOverride: string | 
         removed,
         log,
     });
+    await announceLog(repo, logId);
     return { status: "recorded", kind: inspection.kind, logId, title: log.title, costUsd, via: log.via };
 }

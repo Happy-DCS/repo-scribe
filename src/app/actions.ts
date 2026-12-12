@@ -29,6 +29,7 @@ import {
     updateRepo,
 } from "@/server/modules/repos/repos.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
+import { retryDelivery, sendPing } from "@/server/modules/deliveries/deliveries.service";
 import { isValidTime, saveSchedule } from "@/server/modules/schedule/schedule.service";
 import {
     addConnection,
@@ -237,12 +238,36 @@ export async function createIntegrationAction(formData: FormData) {
     return issued;
 }
 
-export async function updateIntegrationAction(id: number, formData: FormData) {
+export async function updateIntegrationAction(id: number, formData: FormData): Promise<{ error: string | null }> {
+    const webhookUrl = text(formData, "webhookUrl");
+    if (webhookUrl) {
+        try {
+            const url = new URL(webhookUrl);
+            if (url.protocol !== "http:" && url.protocol !== "https:")
+                return { error: "받을 주소는 http(s)여야 합니다." };
+        } catch {
+            return { error: "받을 주소가 올바른 URL이 아닙니다." };
+        }
+    }
     await updateIntegration(id, {
         name: integrationName(formData),
         scopes: formData.getAll("scopes").map(String),
         enabled: formData.get("enabled") === "on",
+        webhookUrl: webhookUrl.slice(0, 300) || null,
+        events: formData.getAll("events").map(String),
     });
+    revalidatePath("/settings");
+    return { error: null };
+}
+
+export async function pingIntegrationAction(id: number) {
+    const result = await sendPing(id);
+    revalidatePath("/settings");
+    return result;
+}
+
+export async function retryDeliveryAction(id: number) {
+    await retryDelivery(id);
     revalidatePath("/settings");
 }
 

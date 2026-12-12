@@ -220,7 +220,6 @@ code,
 
 .gh-status {
     position: relative;
-    margin-top: auto;
     display: grid;
     gap: 8px;
     padding: 12px 6px 0;
@@ -299,11 +298,11 @@ code,
     top: 56px;
     align-self: start;
     height: calc(100vh - 56px);
-    overflow-y: auto;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 20px 14px;
+    padding: 20px 14px 16px;
     background: var(--surface);
     border-right: 1px solid var(--border);
 }
@@ -319,8 +318,19 @@ code,
 }
 
 .side-nav {
-    display: grid;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     gap: 2px;
+    margin: 0 -6px;
+    padding: 0 6px;
+}
+
+.side-head,
+.gh-status {
+    flex: none;
 }
 
 .side-item {
@@ -358,40 +368,64 @@ code,
     padding: 0 6px;
 }
 
-.side-add-item {
-    width: 100%;
-    border: none;
-    background: transparent;
-    text-align: left;
-    color: var(--ink-2);
-    cursor: pointer;
-    font: inherit;
+.side-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
 }
 
-.side-add-item:hover,
-.side-add-item[aria-expanded="true"] {
-    color: var(--ink);
+.side-title > div {
+    display: grid;
+    gap: 2px;
 }
 
-.side-add-item[aria-disabled="true"] {
-    cursor: default;
-    opacity: 0.6;
-}
-
-.side-add-item[aria-disabled="true"]:hover {
-    background: transparent;
-    color: var(--ink-2);
-}
-
-.side-plus {
+.icon-btn {
+    flex: none;
     display: inline-flex;
+    align-items: center;
     justify-content: center;
-    width: 16px;
-    font-weight: 600;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.icon-btn:hover {
+    background: var(--hover);
+}
+
+.icon-btn[aria-expanded="true"] {
+    background: var(--active);
+}
+
+.icon-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.icon-btn:disabled:hover {
+    background: var(--surface);
+}
+
+.icon-btn[aria-expanded="true"] svg {
+    transform: rotate(45deg);
+}
+
+.icon-btn svg {
+    transition: transform 0.15s ease;
 }
 
 .side-add-panel {
-    margin: 2px 10px 6px;
+    margin-top: 10px;
+    display: grid;
+    gap: 6px;
+}
+
+.side-add-panel p {
+    margin: 0;
 }
 
 .side-add {

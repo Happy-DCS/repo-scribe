@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { AddRepoItem } from "./AddRepoItem";
-
 export type RepoNavItem = { id: number; name: string; fullName: string; enabled: boolean };
 
 export function RepoNav({ repos, canAdd }: { repos: RepoNavItem[]; canAdd: boolean }) {
@@ -12,6 +10,13 @@ export function RepoNav({ repos, canAdd }: { repos: RepoNavItem[]; canAdd: boole
 
     return (
         <nav className="side-nav" aria-label="추적 중인 저장소">
+            {repos.length === 0 && (
+                <p className="muted side-empty">
+                    {canAdd
+                        ? "아직 추적 중인 저장소가 없습니다. 오른쪽 위 + 버튼으로 추가하세요."
+                        : "GitHub에 로그인한 뒤 오른쪽 위 + 버튼으로 저장소를 추가하세요."}
+                </p>
+            )}
             {repos.map((repo) => {
                 const href = `/repos/${repo.id}`;
                 const active = pathname === href;
@@ -25,7 +30,6 @@ export function RepoNav({ repos, canAdd }: { repos: RepoNavItem[]; canAdd: boole
                     </Link>
                 );
             })}
-            <AddRepoItem canAdd={canAdd} />
         </nav>
     );
 }

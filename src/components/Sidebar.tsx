@@ -4,14 +4,15 @@ import type { Repo } from "@/server/modules/repos/repos.service";
 
 import { GithubStatus } from "./GithubStatus";
 import { RepoNav } from "./RepoNav";
+import { SideHead } from "./SideHead";
 
 export function Sidebar({ account, repos }: { account: Account | null; repos: Repo[] }) {
     return (
         <aside className="sidebar" id="sidebar">
-            <div className="side-head">
-                <h2>추적 중인 저장소</h2>
-                <span className="muted">{env.logSchedule ? `매일 ${env.logTime} 확인` : "자동 확인 꺼짐"}</span>
-            </div>
+            <SideHead
+                canAdd={Boolean(account)}
+                scheduleText={env.logSchedule ? `매일 ${env.logTime} 확인` : "자동 확인 꺼짐"}
+            />
             <RepoNav
                 canAdd={Boolean(account)}
                 repos={repos.map((repo) => ({

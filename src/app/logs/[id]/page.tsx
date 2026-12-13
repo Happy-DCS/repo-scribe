@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import Markdown from "react-markdown";
 
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
+import { listLogDeliveries } from "@/server/modules/deliveries/deliveries.service";
 import { getLog } from "@/server/modules/logs/logs.store";
 
 import { deleteLogAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
+
+const DELIVERY_LABEL = { pending: "대기", delivered: "전달됨", failed: "실패" } as const;
+const DELIVERY_CLASS = { pending: "badge-warn", delivered: "badge-good", failed: "badge-bad" } as const;
 
 export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
     const id = Number((await params).id);
@@ -15,6 +19,7 @@ export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
     if (!found) notFound();
     const { log, commits } = found;
     const remove = deleteLogAction.bind(null, log.id, log.repo_id);
+    const deliveries = (await listLogDeliveries([log.id])).get(log.id) ?? [];
 
     return (
         <section className="panel">
@@ -36,6 +41,18 @@ export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
                         {shortSha(log.base_sha)}…{shortSha(log.head_sha)}
                     </span>
                 </span>
+            </div>
+            <div className="row">
+                <span className="muted">전달</span>
+                {deliveries.length === 0 ? (
+                    <span className="muted">보낸 연동 없음</span>
+                ) : (
+                    deliveries.map((delivery, index) => (
+                        <span key={index} className={`badge ${DELIVERY_CLASS[delivery.status]}`}>
+                            {delivery.name} · {DELIVERY_LABEL[delivery.status]} {formatKst(delivery.at)}
+                        </span>
+                    ))
+                )}
             </div>
             <div className="log-body">
                 <Markdown>{log.body}</Markdown>

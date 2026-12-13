@@ -1030,3 +1030,11 @@ input[type="time"] {
     font-size: 13px;
     vertical-align: middle;
 }
+
+.delivered-to {
+    font-size: 12px;
+}
+
+.delivered-to.failed {
+    color: var(--critical);
+}

@@ -89,10 +89,14 @@ async function announceLog(repo: Repo, logId: number) {
         const found = await getLog(logId);
         const fresh = await getRepo(repo.id);
         if (!found || !fresh) return;
-        await enqueueEvent("log.created", {
-            repo: repoView(fresh),
-            log: { ...logView(found.log), commits: found.commits.map(commitView) },
-        });
+        await enqueueEvent(
+            "log.created",
+            {
+                repo: repoView(fresh),
+                log: { ...logView(found.log), commits: found.commits.map(commitView) },
+            },
+            logId,
+        );
     } catch (err) {
         console.error("log.created 전달 예약 실패:", err instanceof Error ? err.message : err);
     }

@@ -140,6 +140,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     delivery_key CHAR(36) NOT NULL,
     integration_id BIGINT UNSIGNED NOT NULL,
+    log_id BIGINT UNSIGNED NULL,
+    integration_name VARCHAR(60) NULL,
     event VARCHAR(40) NOT NULL,
     payload JSON NOT NULL,
     status VARCHAR(10) NOT NULL,
@@ -153,5 +155,6 @@ CREATE TABLE IF NOT EXISTS deliveries (
     UNIQUE KEY uq_deliveries_key (delivery_key),
     KEY idx_deliveries_due (status, next_attempt_at),
     KEY idx_deliveries_integration (integration_id, created_at),
+    KEY idx_deliveries_log (log_id),
     CONSTRAINT fk_deliveries_integration FOREIGN KEY (integration_id) REFERENCES integrations (id) ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

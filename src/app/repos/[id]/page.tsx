@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
+import { listLogDeliveries } from "@/server/modules/deliveries/deliveries.service";
 import { listLogs } from "@/server/modules/logs/logs.store";
 import { getRepo } from "@/server/modules/repos/repos.service";
 import { listRuns, RUN_STATUS_LABEL, type RunRow } from "@/server/modules/runs/runs.service";
@@ -39,6 +40,7 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
     if (!repo) notFound();
 
     const [logs, runs] = await Promise.all([listLogs(repo.id), listRuns(repo.id)]);
+    const deliveries = await listLogDeliveries(logs.map((log) => log.id));
     const update = updateRepoAction.bind(null, repo.id);
     const enqueue = enqueueRunAction.bind(null, repo.id);
     const remove = removeRepoAction.bind(null, repo.id);
@@ -116,6 +118,16 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
                                             {log.tags.map((tag) => (
                                                 <span key={tag} className="badge">
                                                     {tag}
+                                                </span>
+                                            ))}
+                                            {(deliveries.get(log.id) ?? []).map((delivery, index) => (
+                                                <span
+                                                    key={`d${index}`}
+                                                    className={`muted delivered-to ${delivery.status === "failed" ? "failed" : ""}`}
+                                                >
+                                                    → {delivery.name}
+                                                    {delivery.status !== "delivered" &&
+                                                        ` (${delivery.status === "failed" ? "실패" : "대기"})`}
                                                 </span>
                                             ))}
                                         </div>

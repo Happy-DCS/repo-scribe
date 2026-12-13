@@ -76,16 +76,17 @@ async function post(url: string, secret: string, event: string, key: string, pay
     }
 }
 
-export async function enqueueEvent(event: EventName, data: unknown): Promise<number> {
+export async function enqueueEvent(event: EventName, data: unknown, logId: number | null = null): Promise<number> {
     const subscribers = await listSubscribers(event);
     const now = new Date();
     for (const subscriber of subscribers) {
         const key = randomUUID();
         const payload = { event, deliveryId: key, createdAt: now.toISOString(), data };
         await execute(
-            `INSERT INTO deliveries (delivery_key, integration_id, event, payload, status, attempts, next_attempt_at, created_at)
-             VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)`,
-            [key, subscriber.id, event, JSON.stringify(payload), now, now],
+            `INSERT INTO deliveries (delivery_key, integration_id, log_id, integration_name, event, payload, status, attempts,
+                                     next_attempt_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)`,
+            [key, subscriber.id, logId, subscriber.name, event, JSON.stringify(payload), now, now],
         );
     }
     return subscribers.length;
@@ -174,4 +175,31 @@ export async function listRecentDeliveries(integrationId: number, limit = 10): P
         createdAt: row.created_at,
         deliveredAt: row.delivered_at,
     }));
+}
+
+export type LogDelivery = { name: string; status: DeliveryStatus; at: Date };
+
+export async function listLogDeliveries(logIds: number[]): Promise<Map<number, LogDelivery[]>> {
+    const result = new Map<number, LogDelivery[]>();
+    if (logIds.length === 0) return result;
+    const rows = await queryRows<{
+        log_id: number;
+        integration_name: string | null;
+        status: DeliveryStatus;
+        created_at: Date;
+        delivered_at: Date | null;
+    }>(
+        "SELECT log_id, integration_name, status, created_at, delivered_at FROM deliveries WHERE log_id IN (?) ORDER BY id",
+        [logIds],
+    );
+    for (const row of rows) {
+        const list = result.get(row.log_id) ?? [];
+        list.push({
+            name: row.integration_name ?? "삭제된 연동",
+            status: row.status,
+            at: row.delivered_at ?? row.created_at,
+        });
+        result.set(row.log_id, list);
+    }
+    return result;
 }

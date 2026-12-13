@@ -15,6 +15,7 @@ import { lastSlot, nextSlot, parseTime } from "./schedule";
 
 const POLL_MS = 3000;
 const SCHEDULE_TICK_MS = 60 * 1000;
+const DB_RETRY_MS = 5000;
 
 let stopping = false;
 
@@ -88,8 +89,27 @@ function startSchedule() {
     setInterval(tick, SCHEDULE_TICK_MS);
 }
 
+async function waitForDb() {
+    let waiting = false;
+    while (!stopping) {
+        try {
+            await resetStaleRuns();
+            if (waiting) console.log("DB에 연결했습니다");
+            return;
+        } catch (err) {
+            if (!waiting) {
+                console.log(
+                    `DB 연결 대기 중… (${(err as Error).message}). ${DB_RETRY_MS / 1000}초마다 다시 시도합니다`,
+                );
+                waiting = true;
+            }
+            await new Promise((resolve) => setTimeout(resolve, DB_RETRY_MS));
+        }
+    }
+}
+
 async function main() {
-    await resetStaleRuns();
+    await waitForDb();
     startSchedule();
     console.log("repo-scribe 워커 시작");
     await loop();

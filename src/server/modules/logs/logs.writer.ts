@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { LOG_TAGS } from "@/lib/log";
 import type { CommitDetail, PullRequest } from "@/server/lib/github";
 import type { JsonFormat } from "@/server/lib/llm";
 
@@ -8,7 +9,7 @@ import { estimateCostFor, estimateInput, generate } from "../models/models.servi
 
 import { buildLogInput, noteBatches, shortSha, type CommitNote, type HistoryChange } from "./logs.input";
 
-export const TAGS = ["feat", "fix", "refactor", "perf", "security", "test", "docs", "chore"] as const;
+export const TAGS = LOG_TAGS;
 const TITLE_MAX = 60;
 const NOTE_OUTPUT_PER_COMMIT = 400;
 const NOTE_INPUT_PER_COMMIT = 250;

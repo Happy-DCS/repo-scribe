@@ -46,7 +46,7 @@ export default async function Home() {
                                     <Link href={`/repos/${log.repo_id}`}>{log.display_name}</Link>
                                 </td>
                                 <td className="muted">{formatKst(log.created_at)}</td>
-                                <td className="muted">{formatUsd(log.cost_usd)}</td>
+                                <td className="muted">{log.kind === "dev" ? formatUsd(log.cost_usd) : "-"}</td>
                             </tr>
                         ))}
                     </tbody>

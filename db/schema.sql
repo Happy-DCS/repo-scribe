@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS repos (
     full_name VARCHAR(140) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     plan_text TEXT NULL,
+    plan_revision INT UNSIGNED NOT NULL DEFAULT 0,
+    plan_updated_at DATETIME(3) NULL,
     enabled TINYINT(1) NOT NULL DEFAULT 1,
     access_status VARCHAR(10) NOT NULL DEFAULT 'ok',
     access_error VARCHAR(200) NULL,
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS repos (
 CREATE TABLE IF NOT EXISTS logs (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     repo_id BIGINT UNSIGNED NOT NULL,
+    kind VARCHAR(10) NOT NULL DEFAULT 'dev',
     title VARCHAR(100) NOT NULL,
     tags JSON NOT NULL,
     body TEXT NOT NULL,
@@ -40,6 +43,7 @@ CREATE TABLE IF NOT EXISTS logs (
     cost_usd DECIMAL(10, 6) NOT NULL DEFAULT 0,
     delivered_at DATETIME(3) NULL,
     created_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NULL,
     PRIMARY KEY (id),
     KEY idx_logs_repo_created (repo_id, created_at),
     CONSTRAINT fk_logs_repo FOREIGN KEY (repo_id) REFERENCES repos (id) ON DELETE CASCADE

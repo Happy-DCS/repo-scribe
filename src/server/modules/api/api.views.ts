@@ -18,6 +18,15 @@ export function repoView(repo: Repo) {
     };
 }
 
+export function planView(repo: Repo) {
+    return {
+        repoId: repo.id,
+        planText: repo.plan_text,
+        revision: repo.plan_revision,
+        updatedAt: iso(repo.plan_updated_at),
+    };
+}
+
 export function logView(log: LogRow) {
     return {
         id: log.id,
@@ -31,6 +40,7 @@ export function logView(log: LogRow) {
         removedCommits: log.removed_commits ?? [],
         costUsd: Number(log.cost_usd),
         createdAt: iso(log.created_at),
+        updatedAt: iso(log.updated_at),
     };
 }
 

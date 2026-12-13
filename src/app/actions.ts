@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { LOG_BODY_MAX, LOG_TITLE_MAX } from "@/lib/log";
+import { normalizePlan, PLAN_MAX } from "@/lib/plan";
 import {
     disconnectAccount,
     pollDeviceLogin,
@@ -10,7 +12,7 @@ import {
     startDeviceLogin,
 } from "@/server/modules/account/account.service";
 import type { RunMode } from "@/server/modules/logs/logs.runner";
-import { deleteLog } from "@/server/modules/logs/logs.store";
+import { editLog } from "@/server/modules/logs/logs.edit";
 import { listInstalledRepos } from "@/server/lib/github";
 import {
     createIntegration,
@@ -28,6 +30,7 @@ import {
     setAccess,
     updateRepo,
 } from "@/server/modules/repos/repos.service";
+import { savePlan } from "@/server/modules/plans/plans.service";
 import { enqueueRun } from "@/server/modules/runs/runs.service";
 import { retryDelivery, sendPing } from "@/server/modules/deliveries/deliveries.service";
 import { isValidTime, saveSchedule } from "@/server/modules/schedule/schedule.service";
@@ -84,14 +87,20 @@ export async function updateRepoAction(id: number, formData: FormData) {
     const displayName = String(formData.get("displayName") ?? "")
         .trim()
         .slice(0, 100);
-    const planText = String(formData.get("planText") ?? "").trim();
+    const planText = normalizePlan(String(formData.get("planText") ?? ""));
     await updateRepo(id, {
         displayName: displayName || "이름 없음",
-        planText: planText || null,
         enabled: formData.get("enabled") === "on",
     });
+    const error =
+        planText.length > PLAN_MAX
+            ? `계획은 최대 ${PLAN_MAX}자입니다.`
+            : (await savePlan(id, planText || null, Number(formData.get("planRevision")))).status === "conflict"
+              ? "그사이 계획이 바뀌어 계획은 저장하지 않았습니다. 최신 내용을 확인하고 다시 적어 주세요."
+              : null;
     revalidatePath(`/repos/${id}`);
     revalidatePath("/", "layout");
+    redirect(error ? `/repos/${id}?error=${encodeURIComponent(error)}` : `/repos/${id}`);
 }
 
 export async function removeRepoAction(id: number) {
@@ -108,9 +117,18 @@ export async function enqueueRunAction(id: number, formData: FormData) {
     redirect(`/runs/${runId}`);
 }
 
-export async function deleteLogAction(id: number, repoId: number) {
-    await deleteLog(id);
-    redirect(`/repos/${repoId}`);
+export async function updateLogAction(id: number, formData: FormData) {
+    const title = String(formData.get("title") ?? "")
+        .trim()
+        .slice(0, LOG_TITLE_MAX);
+    const body = String(formData.get("body") ?? "")
+        .replace(/\r\n?/g, "\n")
+        .trim()
+        .slice(0, LOG_BODY_MAX);
+    const tags: string[] = formData.getAll("tags").map(String);
+    if (title && body) await editLog(id, { title, body, tags });
+    revalidatePath("/", "layout");
+    redirect(`/logs/${id}`);
 }
 
 function text(formData: FormData, name: string): string {

@@ -9,6 +9,8 @@ export type Repo = {
     full_name: string;
     display_name: string;
     plan_text: string | null;
+    plan_revision: number;
+    plan_updated_at: Date | null;
     enabled: number;
     access_status: "ok" | "lost";
     access_error: string | null;
@@ -50,13 +52,9 @@ export async function addRepo(githubRepoId: number) {
     return result.insertId;
 }
 
-export async function updateRepo(
-    id: number,
-    changes: { displayName: string; planText: string | null; enabled: boolean },
-) {
-    await execute("UPDATE repos SET display_name = ?, plan_text = ?, enabled = ?, updated_at = ? WHERE id = ?", [
+export async function updateRepo(id: number, changes: { displayName: string; enabled: boolean }) {
+    await execute("UPDATE repos SET display_name = ?, enabled = ?, updated_at = ? WHERE id = ?", [
         changes.displayName,
-        changes.planText,
         changes.enabled ? 1 : 0,
         new Date(),
         id,

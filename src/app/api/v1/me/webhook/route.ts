@@ -34,7 +34,10 @@ export async function PUT(request: Request) {
         const url = checkUrl(body.url);
         if (!url) return apiError(400, "bad_request", `url은 http(s) 주소여야 합니다 (최대 ${URL_MAX}자)`);
 
-        const requested = body.events === undefined ? [...EVENTS] : body.events;
+        const requested =
+            body.events === undefined
+                ? EVENTS.filter((event) => integration.scopes.includes(EVENT_SCOPE[event]))
+                : body.events;
         if (!Array.isArray(requested) || requested.some((event) => typeof event !== "string")) {
             return apiError(400, "bad_request", "events는 문자열 배열이어야 합니다");
         }

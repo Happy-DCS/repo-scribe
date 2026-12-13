@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
+import { PLAN_MAX } from "@/lib/plan";
 import { listLogDeliveries } from "@/server/modules/deliveries/deliveries.service";
 import { listLogs } from "@/server/modules/logs/logs.store";
 import { getRepo } from "@/server/modules/repos/repos.service";
@@ -34,8 +35,9 @@ function runSummary(run: RunRow): string {
     return `${result.title} · ${formatUsd(result.costUsd)}`;
 }
 
-export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
+export default async function RepoPage({ params, searchParams }: PageProps<"/repos/[id]">) {
     const id = Number((await params).id);
+    const { error } = await searchParams;
     const repo = Number.isInteger(id) ? await getRepo(id) : null;
     if (!repo) notFound();
 
@@ -120,7 +122,11 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
                                                     {tag}
                                                 </span>
                                             ))}
-                                            {(deliveries.get(log.id) ?? []).map((delivery, index) => (
+                                            {[
+                                                ...new Map(
+                                                    (deliveries.get(log.id) ?? []).map((item) => [item.name, item]),
+                                                ).values(),
+                                            ].map((delivery, index) => (
                                                 <span
                                                     key={`d${index}`}
                                                     className={`muted delivered-to ${delivery.status === "failed" ? "failed" : ""}`}
@@ -133,7 +139,7 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
                                         </div>
                                     </td>
                                     <td className="muted">{formatKst(log.created_at)}</td>
-                                    <td className="muted">{formatUsd(log.cost_usd)}</td>
+                                    <td className="muted">{log.kind === "dev" ? formatUsd(log.cost_usd) : "-"}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -180,14 +186,16 @@ export default async function RepoPage({ params }: PageProps<"/repos/[id]">) {
 
             <section className="panel">
                 <h2>설정</h2>
-                <form action={update} className="panel" style={{ padding: 0, border: "none" }}>
+                {typeof error === "string" && <p className="notice error">{error}</p>}
+                <form key={repo.plan_revision} action={update} className="panel" style={{ padding: 0, border: "none" }}>
                     <label className="field">
                         이름
                         <input name="displayName" defaultValue={repo.display_name} maxLength={100} />
                     </label>
                     <label className="field">
                         계획 메모 (선택, 로그를 쓸 때 참고)
-                        <textarea name="planText" defaultValue={repo.plan_text ?? ""} />
+                        <textarea name="planText" defaultValue={repo.plan_text ?? ""} maxLength={PLAN_MAX} />
+                        <input type="hidden" name="planRevision" value={repo.plan_revision} />
                     </label>
                     <label className="row">
                         <input type="checkbox" name="enabled" defaultChecked={Boolean(repo.enabled)} />

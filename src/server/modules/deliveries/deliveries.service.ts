@@ -76,8 +76,14 @@ async function post(url: string, secret: string, event: string, key: string, pay
     }
 }
 
-export async function enqueueEvent(event: EventName, data: unknown, logId: number | null = null): Promise<number> {
-    const subscribers = await listSubscribers(event);
+type EnqueueOptions = { logId?: number | null; excludeIntegrationId?: number | null };
+
+export async function enqueueEvent(
+    event: EventName,
+    data: unknown,
+    { logId = null, excludeIntegrationId = null }: EnqueueOptions = {},
+): Promise<number> {
+    const subscribers = (await listSubscribers(event)).filter((item) => item.id !== excludeIntegrationId);
     const now = new Date();
     for (const subscriber of subscribers) {
         const key = randomUUID();

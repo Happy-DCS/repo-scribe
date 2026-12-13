@@ -95,7 +95,7 @@ async function announceLog(repo: Repo, logId: number) {
                 repo: repoView(fresh),
                 log: { ...logView(found.log), commits: found.commits.map(commitView) },
             },
-            logId,
+            { logId },
         );
     } catch (err) {
         console.error("log.created 전달 예약 실패:", err instanceof Error ? err.message : err);

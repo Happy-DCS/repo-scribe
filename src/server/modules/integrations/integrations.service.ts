@@ -23,13 +23,21 @@ export const SCOPE_LABEL: Record<Scope, string> = {
     "proposals:write": "제안 등록",
 };
 
-export const EVENTS = ["log.created"] as const;
+export const EVENTS = ["log.created", "log.updated", "plan.updated"] as const;
 
 export type EventName = (typeof EVENTS)[number];
 
-export const EVENT_LABEL: Record<EventName, string> = { "log.created": "로그 기록" };
+export const EVENT_LABEL: Record<EventName, string> = {
+    "log.created": "로그 기록",
+    "log.updated": "로그 수정",
+    "plan.updated": "계획서 수정",
+};
 
-export const EVENT_SCOPE: Record<EventName, Scope> = { "log.created": "logs:read" };
+export const EVENT_SCOPE: Record<EventName, Scope> = {
+    "log.created": "logs:read",
+    "log.updated": "logs:read",
+    "plan.updated": "plans:read",
+};
 
 const TOKEN_PREFIX = "rsk_";
 const TOKEN_BYTES = 32;

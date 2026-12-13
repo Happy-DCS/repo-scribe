@@ -1,3 +1,5 @@
+import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
+
 import { execute, getDb, queryRows } from "@/server/lib/db";
 import type { CommitDetail } from "@/server/lib/github";
 
@@ -7,6 +9,7 @@ import type { WrittenLog } from "./logs.writer";
 export type LogRow = {
     id: number;
     repo_id: number;
+    kind: "dev" | "plan";
     title: string;
     tags: string[];
     body: string;
@@ -17,6 +20,7 @@ export type LogRow = {
     cost_usd: string;
     delivered_at: Date | null;
     created_at: Date;
+    updated_at: Date | null;
 };
 
 export type LogCommitRow = {
@@ -26,6 +30,18 @@ export type LogCommitRow = {
     committed_at: Date;
     removed_at: Date | null;
 };
+
+export async function insertPlanLog(
+    connection: PoolConnection,
+    input: { repoId: number; title: string; body: string; createdAt: Date },
+): Promise<number> {
+    const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO logs (repo_id, kind, title, tags, body, period, base_sha, head_sha, cost_usd, created_at)
+         VALUES (?, 'plan', ?, ?, ?, '', '', '', 0, ?)`,
+        [input.repoId, input.title.slice(0, 100), JSON.stringify(["계획서"]), input.body, input.createdAt],
+    );
+    return result.insertId;
+}
 
 export async function saveLog(input: {
     repoId: number;
@@ -131,12 +147,14 @@ export function listRecentLogs(limit = 20) {
 
 export function listLogsSince(repoId: number, since: Date | null, limit: number) {
     return since
-        ? queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? AND created_at > ? ORDER BY created_at, id LIMIT ?", [
+        ? queryRows<LogRow>(
+              "SELECT * FROM logs WHERE repo_id = ? AND kind = 'dev' AND created_at > ? ORDER BY created_at, id LIMIT ?",
+              [repoId, since, limit],
+          )
+        : queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? AND kind = 'dev' ORDER BY created_at, id LIMIT ?", [
               repoId,
-              since,
               limit,
-          ])
-        : queryRows<LogRow>("SELECT * FROM logs WHERE repo_id = ? ORDER BY created_at, id LIMIT ?", [repoId, limit]);
+          ]);
 }
 
 export async function getLog(id: number) {
@@ -150,6 +168,12 @@ export async function getLog(id: number) {
     return { log, commits };
 }
 
-export async function deleteLog(id: number) {
-    await execute("DELETE FROM logs WHERE id = ?", [id]);
+export async function updateLogContent(id: number, changes: { title: string; body: string; tags: string[] }) {
+    await execute("UPDATE logs SET title = ?, body = ?, tags = ?, updated_at = ? WHERE id = ?", [
+        changes.title,
+        changes.body,
+        JSON.stringify(changes.tags),
+        new Date(),
+        id,
+    ]);
 }

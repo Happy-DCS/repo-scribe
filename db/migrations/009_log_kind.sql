@@ -1,0 +1,2 @@
+ALTER TABLE logs
+    ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'dev' AFTER repo_id;

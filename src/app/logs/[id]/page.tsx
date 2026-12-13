@@ -3,22 +3,25 @@ import { notFound } from "next/navigation";
 import Markdown from "react-markdown";
 
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
+import { LOG_BODY_MAX, LOG_TAGS, LOG_TITLE_MAX } from "@/lib/log";
 import { listLogDeliveries } from "@/server/modules/deliveries/deliveries.service";
 import { getLog } from "@/server/modules/logs/logs.store";
 
-import { deleteLogAction } from "../../actions";
+import { updateLogAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
 const DELIVERY_LABEL = { pending: "대기", delivered: "전달됨", failed: "실패" } as const;
 const DELIVERY_CLASS = { pending: "badge-warn", delivered: "badge-good", failed: "badge-bad" } as const;
 
-export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
+export default async function LogPage({ params, searchParams }: PageProps<"/logs/[id]">) {
     const id = Number((await params).id);
+    const { edit } = await searchParams;
     const found = Number.isInteger(id) ? await getLog(id) : null;
     if (!found) notFound();
     const { log, commits } = found;
-    const remove = deleteLogAction.bind(null, log.id, log.repo_id);
+    const update = updateLogAction.bind(null, log.id);
+    const editing = edit === "1" && log.kind === "dev";
     const deliveries = (await listLogDeliveries([log.id])).get(log.id) ?? [];
 
     return (
@@ -36,10 +39,17 @@ export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
                     </span>
                 ))}
                 <span className="muted">
-                    {formatKst(log.created_at)} · {formatUsd(log.cost_usd)} ·{" "}
-                    <span className="mono">
-                        {shortSha(log.base_sha)}…{shortSha(log.head_sha)}
-                    </span>
+                    {formatKst(log.created_at)}
+                    {log.updated_at && ` · 수정 ${formatKst(log.updated_at)}`}
+                    {log.kind === "dev" && (
+                        <>
+                            {" "}
+                            · {formatUsd(log.cost_usd)} ·{" "}
+                            <span className="mono">
+                                {shortSha(log.base_sha)}…{shortSha(log.head_sha)}
+                            </span>
+                        </>
+                    )}
                 </span>
             </div>
             <div className="row">
@@ -54,10 +64,44 @@ export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
                     ))
                 )}
             </div>
-            <div className="log-body">
-                <Markdown>{log.body}</Markdown>
-            </div>
-            <h2>커밋</h2>
+            {editing ? (
+                <form action={update} className="panel" style={{ padding: 0, border: "none" }}>
+                    <label className="field">
+                        제목
+                        <input name="title" defaultValue={log.title} maxLength={LOG_TITLE_MAX} required />
+                    </label>
+                    <label className="field">
+                        본문
+                        <textarea name="body" defaultValue={log.body} maxLength={LOG_BODY_MAX} required />
+                    </label>
+                    <div className="row">
+                        {LOG_TAGS.map((tag) => (
+                            <label key={tag} className="row">
+                                <input
+                                    type="checkbox"
+                                    name="tags"
+                                    value={tag}
+                                    defaultChecked={log.tags.includes(tag)}
+                                />
+                                {tag}
+                            </label>
+                        ))}
+                    </div>
+                    <div className="row">
+                        <button className="btn btn-primary" type="submit">
+                            저장하고 다시 보내기
+                        </button>
+                        <Link className="btn" href={`/logs/${log.id}`}>
+                            취소
+                        </Link>
+                    </div>
+                </form>
+            ) : (
+                <div className="log-body">
+                    <Markdown>{log.body}</Markdown>
+                </div>
+            )}
+            {log.kind === "dev" && <h2>커밋</h2>}
             <ul>
                 {commits.map((commit) => (
                     <li key={commit.sha}>
@@ -68,11 +112,13 @@ export default async function LogPage({ params }: PageProps<"/logs/[id]">) {
                     </li>
                 ))}
             </ul>
-            <form action={remove}>
-                <button className="btn btn-danger" type="submit">
-                    이 로그 삭제
-                </button>
-            </form>
+            {log.kind === "dev" && !editing && (
+                <div className="row">
+                    <Link className="btn" href={`/logs/${log.id}?edit=1`}>
+                        이 로그 수정
+                    </Link>
+                </div>
+            )}
         </section>
     );
 }

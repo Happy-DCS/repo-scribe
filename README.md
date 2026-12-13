@@ -64,27 +64,33 @@ Repository access를 바꾸면 사이드바의 새로고침 버튼으로 반영�
 
 모든 요청에 `Authorization: Bearer rsk_…`를 붙인다. 토큰이 없거나 틀리면 401, 권한이 모자라면 403을 돌려준다.
 
-| 경로                                        | 권한         | 내용                                     |
-| ------------------------------------------- | ------------ | ---------------------------------------- |
-| `GET /api/v1/me`                            | -            | 연동 이름과 권한                         |
-| `GET /api/v1/repos`                         | `repos:read` | 추적 중인 저장소                         |
-| `GET /api/v1/repos/{id}`                    | `repos:read` | 저장소 하나                              |
-| `GET /api/v1/repos/{id}/logs?since=&limit=` | `logs:read`  | `since` 이후 로그, 오래된 순, 최대 100개 |
-| `GET /api/v1/logs/{id}`                     | `logs:read`  | 로그 본문과 커밋                         |
-| `GET·PUT·DELETE /api/v1/me/webhook`         | -            | 자기 받을 주소와 이벤트 조회·등록·해제   |
+| 경로                                        | 권한          | 내용                                     |
+| ------------------------------------------- | ------------- | ---------------------------------------- |
+| `GET /api/v1/me`                            | -             | 연동 이름과 권한                         |
+| `GET /api/v1/repos`                         | `repos:read`  | 추적 중인 저장소                         |
+| `GET /api/v1/repos/{id}`                    | `repos:read`  | 저장소 하나                              |
+| `GET /api/v1/repos/{id}/logs?since=&limit=` | `logs:read`   | `since` 이후 로그, 오래된 순, 최대 100개 |
+| `GET /api/v1/logs/{id}`                     | `logs:read`   | 로그 본문과 커밋                         |
+| `GET /api/v1/repos/{id}/plan`               | `plans:read`  | 계획 본문과 `revision`                   |
+| `PATCH /api/v1/repos/{id}/plan`             | `plans:write` | 계획 수정                                |
+| `GET·PUT·DELETE /api/v1/me/webhook`         | -             | 자기 받을 주소와 이벤트 조회·등록·해제   |
+
+### 계획 수정
+
+`PATCH`는 `{ planText, baseRevision, note? }`를 받는다. `note`는 로그에 남길 수정 방식이다. 계획이 바뀔 때마다 바뀐 줄을 로그 목록에 남기며, 이 항목은 로그 API에 나오지 않는다. `baseRevision`은 `GET`으로 읽은 `revision`이고, 그사이 계획이 바뀌었으면 409와 현재 계획을 돌려준다. 계획은 최대 3800자다. 계획을 만들거나 지우는 API는 없다.
 
 ### push
 
-받을 주소와 이벤트를 정하면, 로그가 기록될 때 그 주소로 `POST` 한다. 주소는 연동 설정에서 직접 넣거나, 받는 쪽이 켜질 때 토큰으로 `PUT /api/v1/me/webhook`을 불러 스스로 등록한다. 받을 쪽 토큰에 `logs:read` 권한이 있어야 한다.
+받을 주소와 이벤트를 정하면, 로그가 기록·수정되거나 계획이 바뀔 때 그 주소로 `POST` 한다. 계획을 바꾼 연동 자신에게는 보내지 않는다. 주소는 연동 설정에서 직접 넣거나, 받는 쪽이 켜질 때 토큰으로 `PUT /api/v1/me/webhook`을 불러 스스로 등록한다. 받을 쪽 토큰에 `log.created`와 `log.updated`는 `logs:read`, `plan.updated`는 `plans:read` 권한이 있어야 한다.
 
-| 헤더                 | 내용                                                    |
-| -------------------- | ------------------------------------------------------- |
-| `X-Scribe-Event`     | 이벤트 이름. 지금은 `log.created`, 테스트 전송은 `ping` |
-| `X-Scribe-Delivery`  | 전달 ID. 같은 ID가 다시 오면 중복이다                   |
-| `X-Scribe-Timestamp` | 보낸 시각(초)                                           |
-| `X-Scribe-Signature` | `sha256=` + 토큰으로 만든 HMAC(`시각.본문`)             |
+| 헤더                 | 내용                                                               |
+| -------------------- | ------------------------------------------------------------------ |
+| `X-Scribe-Event`     | `log.created`, `log.updated`, `plan.updated`, 테스트 전송은 `ping` |
+| `X-Scribe-Delivery`  | 전달 ID. 같은 ID가 다시 오면 중복이다                              |
+| `X-Scribe-Timestamp` | 보낸 시각(초)                                                      |
+| `X-Scribe-Signature` | `sha256=` + 토큰으로 만든 HMAC(`시각.본문`)                        |
 
-본문은 `{ event, deliveryId, createdAt, data }`이고, `log.created`의 `data`에는 저장소와 로그(커밋 포함)가 들어 있다. 2xx가 아니면 1분·5분·30분·2시간·6시간·12시간·24시간 뒤에 다시 보내고, 그래도 실패하면 멈춘다. 최근 전달 결과와 다시 보내기는 연동 설정에서 볼 수 있다.
+본문은 `{ event, deliveryId, createdAt, data }`이고, `log.created`의 `data`에는 저장소와 로그(커밋 포함)가(`log.updated`도 같다), `plan.updated`의 `data`에는 저장소와 계획이 들어 있다. 2xx가 아니면 1분·5분·30분·2시간·6시간·12시간·24시간 뒤에 다시 보내고, 그래도 실패하면 멈춘다. 최근 전달 결과와 다시 보내기는 연동 설정에서 볼 수 있다.
 
 받는 쪽 예제는 `examples/receiver.mjs`에 있다.
 
@@ -94,7 +100,7 @@ SCRIBE_TOKEN=rsk_… SCRIBE_API=http://localhost:3300 node examples/receiver.mjs
 
 `SCRIBE_API`를 주면 켜질 때 자기 주소를 등록한다.
 
-아직 없는 것: Discord 봇 연동, 계획서·제안 관리.
+아직 없는 것: 제안 관리.
 
 ## 구조
 

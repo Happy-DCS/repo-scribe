@@ -8,6 +8,7 @@ import { listLogs } from "@/server/modules/logs/logs.store";
 import { getRepo } from "@/server/modules/repos/repos.service";
 import { listRuns, RUN_STATUS_LABEL, type RunRow } from "@/server/modules/runs/runs.service";
 
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { GithubMark } from "@/components/GithubMark";
 import { env } from "@/server/lib/env";
 
@@ -48,9 +49,11 @@ export default async function RepoPage({ params, searchParams }: PageProps<"/rep
     const remove = removeRepoAction.bind(null, repo.id);
     const recheck = recheckAccessAction.bind(null, repo.id);
     const installUrl = env.githubInstallUrl;
+    const sending = [...deliveries.values()].flat().some((delivery) => delivery.status === "pending");
 
     return (
         <>
+            {sending && <AutoRefresh />}
             {repo.access_status === "lost" && (
                 <section className="notice error access-lost">
                     <div>

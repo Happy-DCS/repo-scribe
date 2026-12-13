@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Markdown from "react-markdown";
 
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { formatKst, formatUsd, shortSha } from "@/lib/format";
 import { LOG_BODY_MAX, LOG_TAGS, LOG_TITLE_MAX } from "@/lib/log";
 import { listLogDeliveries } from "@/server/modules/deliveries/deliveries.service";
@@ -24,8 +25,11 @@ export default async function LogPage({ params, searchParams }: PageProps<"/logs
     const editing = edit === "1" && log.kind === "dev";
     const deliveries = (await listLogDeliveries([log.id])).get(log.id) ?? [];
 
+    const sending = !editing && deliveries.some((delivery) => delivery.status === "pending");
+
     return (
         <section className="panel">
+            {sending && <AutoRefresh />}
             <div className="panel-head">
                 <h1>{log.title}</h1>
                 <Link className="btn" href={`/repos/${log.repo_id}`}>
